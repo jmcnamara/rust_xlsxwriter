@@ -21,13 +21,13 @@ mod shared_strings_tests {
 
         let mut shared_strings = SharedStrings::new();
 
-        string_table.shared_string_index("neptune".into());
-        string_table.shared_string_index("neptune".into());
-        string_table.shared_string_index("neptune".into());
-        string_table.shared_string_index("neptune".into());
-        string_table.shared_string_index("mars".into());
-        string_table.shared_string_index("venus".into());
-        string_table.shared_string_index("mars".into());
+        string_table.shared_string_index("neptune".into(), false);
+        string_table.shared_string_index("neptune".into(), false);
+        string_table.shared_string_index("neptune".into(), false);
+        string_table.shared_string_index("neptune".into(), false);
+        string_table.shared_string_index("mars".into(), false);
+        string_table.shared_string_index("venus".into(), false);
+        string_table.shared_string_index("mars".into(), false);
 
         let string_table = Arc::new(Mutex::new(string_table));
 
@@ -62,9 +62,9 @@ mod shared_strings_tests {
 
         let mut shared_strings = SharedStrings::new();
 
-        string_table.shared_string_index("abcdefg".into());
-        string_table.shared_string_index("   abcdefg".into());
-        string_table.shared_string_index("abcdefg   ".into());
+        string_table.shared_string_index("abcdefg".into(), false);
+        string_table.shared_string_index("   abcdefg".into(), false);
+        string_table.shared_string_index("abcdefg   ".into(), false);
 
         let string_table = Arc::new(Mutex::new(string_table));
 
@@ -87,6 +87,44 @@ mod shared_strings_tests {
                     <t xml:space="preserve">abcdefg   </t>
                 </si>
             </sst>
+                "#,
+        );
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_shared_string_table_with_rich_string_xml() {
+        let mut string_table = SharedStringsTable::new();
+
+        let mut shared_strings = SharedStrings::new();
+
+        // Check for a plain string that matches the XML of a rich string.
+        let index1 = string_table.shared_string_index("<r><t>abc</t></r>".into(), true);
+        let index2 = string_table.shared_string_index("<r><t>abc</t></r>".into(), false);
+        assert_eq!(0, index1);
+        assert_eq!(1, index2);
+
+        let string_table = Arc::new(Mutex::new(string_table));
+
+        shared_strings.assemble_xml_file(string_table);
+
+        let got = xmlwriter::cursor_to_str(&shared_strings.writer);
+        let got = xml_to_vec(got);
+
+        let expected = xml_to_vec(
+            r#"
+                <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="2" uniqueCount="2">
+                  <si>
+                    <r>
+                      <t>abc</t>
+                    </r>
+                  </si>
+                  <si>
+                    <t>&lt;r&gt;&lt;t&gt;abc&lt;/t&gt;&lt;/r&gt;</t>
+                  </si>
+                </sst>
                 "#,
         );
 

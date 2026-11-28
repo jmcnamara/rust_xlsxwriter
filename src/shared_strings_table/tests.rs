@@ -13,26 +13,26 @@ mod shared_strings_table_tests {
     fn test_shared_string_table() {
         let mut string_table = SharedStringsTable::new();
 
-        let index = string_table.shared_string_index("neptune".into());
+        let index = string_table.shared_string_index("neptune".into(), false);
         assert_eq!(index, 0);
 
-        let index = string_table.shared_string_index("neptune".into());
+        let index = string_table.shared_string_index("neptune".into(), false);
         assert_eq!(index, 0);
 
-        let index = string_table.shared_string_index("neptune".into());
+        let index = string_table.shared_string_index("neptune".into(), false);
         assert_eq!(index, 0);
 
-        let index = string_table.shared_string_index("mars".into());
+        let index = string_table.shared_string_index("mars".into(), false);
         assert_eq!(index, 1);
 
-        let index = string_table.shared_string_index("venus".into());
+        let index = string_table.shared_string_index("venus".into(), false);
         assert_eq!(index, 2);
 
-        let index = string_table.shared_string_index("mars".into());
+        let index = string_table.shared_string_index("mars".into(), false);
 
         assert_eq!(index, 1);
 
-        let index = string_table.shared_string_index("venus".into());
+        let index = string_table.shared_string_index("venus".into(), false);
         assert_eq!(index, 2);
     }
 }

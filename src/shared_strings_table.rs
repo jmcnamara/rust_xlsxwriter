@@ -15,10 +15,14 @@ use std::{collections::HashMap, sync::Arc};
 //
 // A metadata struct to store Excel unique strings between worksheets.
 //
+// Rich strings are stored separately so that plain strings that look like
+// rich string XML aren't stored with actual rich strings.
+//
 pub struct SharedStringsTable {
     pub count: u32,
     pub unique_count: u32,
     pub strings: HashMap<Arc<str>, u32>,
+    pub rich_strings: HashMap<Arc<str>, u32>,
 }
 
 impl SharedStringsTable {
@@ -32,12 +36,19 @@ impl SharedStringsTable {
             count: 0,
             unique_count: 0,
             strings: HashMap::new(),
+            rich_strings: HashMap::new(),
         }
     }
 
     // Get the index of the string in the Shared String table.
-    pub(crate) fn shared_string_index(&mut self, key: Arc<str>) -> u32 {
-        let index = *self.strings.entry(key).or_insert_with(|| {
+    pub(crate) fn shared_string_index(&mut self, key: Arc<str>, is_rich_string: bool) -> u32 {
+        let strings = if is_rich_string {
+            &mut self.rich_strings
+        } else {
+            &mut self.strings
+        };
+
+        let index = *strings.entry(key).or_insert_with(|| {
             let index = self.unique_count;
             self.unique_count += 1;
             index

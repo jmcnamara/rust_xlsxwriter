@@ -15814,7 +15814,7 @@ impl Worksheet {
 
             if self.has_workbook_global_sst {
                 let mut string_table = self.string_table.lock().unwrap();
-                string_id = Some(string_table.shared_string_index(Arc::clone(&string)));
+                string_id = Some(string_table.shared_string_index(Arc::clone(&string), false));
             }
 
             CellType::String {
@@ -15874,7 +15874,7 @@ impl Worksheet {
 
         if self.has_workbook_global_sst {
             let mut string_table = self.string_table.lock().unwrap();
-            string_id = Some(string_table.shared_string_index(Arc::clone(&string)));
+            string_id = Some(string_table.shared_string_index(Arc::clone(&string), true));
         }
 
         let cell = CellType::RichString {
@@ -19476,11 +19476,16 @@ impl Worksheet {
                 match cell {
                     CellType::String {
                         string, string_id, ..
+                    } if string_id.is_none() => {
+                        let string_index =
+                            string_table.shared_string_index(Arc::clone(string), false);
+                        *string_id = Some(string_index);
                     }
-                    | CellType::RichString {
+                    CellType::RichString {
                         string, string_id, ..
                     } if string_id.is_none() => {
-                        let string_index = string_table.shared_string_index(Arc::clone(string));
+                        let string_index =
+                            string_table.shared_string_index(Arc::clone(string), true);
                         *string_id = Some(string_index);
                     }
                     _ => {}

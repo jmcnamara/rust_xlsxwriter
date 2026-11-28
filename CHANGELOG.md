@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and custom icons): reversed icons, icons only, ">" rules, and Lowest/Automatic
   rule types.
 
+- Fixed and issue where strings that looked like rich string XML, such as
+  `<r>abc</r>`, were written unescaped and caused a corrupt file. See
+  [XlsxWriter Issue #1233].
+
+  [XlsxWriter Issue #1233]: https://github.com/jmcnamara/XlsxWriter/issues/1233
+
 ## [0.104.0] - 2026-11-22
 
 ### Added

@@ -65,16 +65,18 @@ impl SharedStrings {
     fn write_sst_strings(&mut self, string_table: &Arc<Mutex<SharedStringsTable>>) {
         let string_table = string_table.lock().unwrap();
 
-        let mut insertion_order_strings = Vec::from_iter(string_table.strings.iter());
+        let plain_strings = string_table.strings.iter().map(|(s, i)| (s, *i, false));
+        let rich_strings = string_table.rich_strings.iter().map(|(s, i)| (s, *i, true));
+
+        let mut insertion_order_strings: Vec<_> = plain_strings.chain(rich_strings).collect();
         insertion_order_strings.sort_by_key(|x| x.1);
         let whitespace = ['\t', '\n', ' '];
 
-        for (string, _) in insertion_order_strings {
+        for (string, _, is_rich_string) in insertion_order_strings {
             let preserve_whitespace =
                 string.starts_with(whitespace) || string.ends_with(whitespace);
 
-            // Check if the string is a rich text element.
-            if string.starts_with("<r>") && string.ends_with("</r>") {
+            if is_rich_string {
                 xml_rich_si_element(&mut self.writer, string);
             } else {
                 xml_si_element(&mut self.writer, string, preserve_whitespace);
