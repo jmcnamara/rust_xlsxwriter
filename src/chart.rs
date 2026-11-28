@@ -5912,7 +5912,40 @@ impl Chart {
             self.write_a_ln(line);
         }
 
+        if let Some(shadow) = &format.shadow {
+            // Write the a:effectLst element.
+            self.write_a_effect_lst(shadow);
+        }
+
         xml_end_tag(&mut self.writer, "c:spPr");
+    }
+
+    // Write the <a:effectLst> element with an outer shadow.
+    fn write_a_effect_lst(&mut self, shadow: &ChartShadow) {
+        // Excel stores lengths in EMUs (12700 per point) and angles in
+        // 60,000ths of a degree.
+        let attributes = [
+            (
+                "blurRad",
+                ((shadow.blur * 12700.0).round() as u32).to_string(),
+            ),
+            (
+                "dist",
+                ((shadow.distance * 12700.0).round() as u32).to_string(),
+            ),
+            ("dir", (u32::from(shadow.direction) * 60_000).to_string()),
+            ("algn", "ctr".to_string()),
+            ("rotWithShape", "0".to_string()),
+        ];
+
+        xml_start_tag_only(&mut self.writer, "a:effectLst");
+        xml_start_tag(&mut self.writer, "a:outerShdw", &attributes);
+
+        // Write the a:srgbClr element.
+        self.write_color(shadow.color, shadow.transparency);
+
+        xml_end_tag(&mut self.writer, "a:outerShdw");
+        xml_end_tag(&mut self.writer, "a:effectLst");
     }
 
     // Write the <a:ln> element.
@@ -13506,6 +13539,7 @@ pub struct ChartFormat {
     solid_fill: Option<ChartSolidFill>,
     pattern_fill: Option<ChartPatternFill>,
     gradient_fill: Option<ChartGradientFill>,
+    shadow: Option<ChartShadow>,
 }
 
 impl Default for ChartFormat {
@@ -13525,6 +13559,7 @@ impl ChartFormat {
             solid_fill: None,
             pattern_fill: None,
             gradient_fill: None,
+            shadow: None,
         }
     }
 
@@ -13982,14 +14017,185 @@ impl ChartFormat {
         self
     }
 
+    /// Set the outer shadow properties of a chart element.
+    ///
+    /// See the [`ChartShadow`] struct for details.
+    ///
+    /// # Parameters
+    ///
+    /// - `shadow`: A [`ChartShadow`] struct reference.
+    ///
+    /// # Examples
+    ///
+    /// An example of adding a shadow to the points of a pie chart series.
+    ///
+    /// ```
+    /// # use rust_xlsxwriter::{Chart, ChartFormat, ChartShadow, ChartType, Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    /// #     let mut workbook = Workbook::new();
+    /// #     let worksheet = workbook.add_worksheet();
+    /// #
+    /// #     worksheet.write(0, 0, 45)?;
+    /// #     worksheet.write(1, 0, 55)?;
+    /// #
+    ///     let mut chart = Chart::new(ChartType::Pie);
+    ///
+    ///     chart
+    ///         .add_series()
+    ///         .set_values("Sheet1!$A$1:$A$2")
+    ///         .set_format(
+    ///             ChartFormat::new().set_shadow(
+    ///                 ChartShadow::new()
+    ///                     .set_blur(4.5)
+    ///                     .set_distance(1.5)
+    ///                     .set_direction(90)
+    ///                     .set_transparency(37),
+    ///             ),
+    ///         );
+    ///
+    ///     worksheet.insert_chart(0, 2, &chart)?;
+    /// #
+    /// #     workbook.save("chart.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    pub fn set_shadow(&mut self, shadow: &ChartShadow) -> &mut ChartFormat {
+        self.shadow = Some(shadow.clone());
+        self
+    }
+
     // Check if formatting has been set for the struct.
     fn has_formatting(&self) -> bool {
         self.line.is_some()
+            || self.shadow.is_some()
             || self.solid_fill.is_some()
             || self.pattern_fill.is_some()
             || self.gradient_fill.is_some()
             || self.no_fill
             || self.no_line
+    }
+}
+
+/// The `ChartShadow` struct represents an outer shadow of a chart element.
+///
+/// The [`ChartShadow`] struct represents the formatting properties of the
+/// shadow that a chart element such as a series, a point or the plot area
+/// throws. It is a sub property of the [`ChartFormat`] struct and is used
+/// with the [`ChartFormat::set_shadow()`] method.
+///
+/// It is the "Shadow > Outer" effect of Excel's "Format Data Series" pane:
+/// a blur, a distance, a direction, a color and a transparency.
+///
+#[derive(Clone, PartialEq)]
+pub struct ChartShadow {
+    blur: f64,
+    distance: f64,
+    direction: u16,
+    color: Color,
+    transparency: u8,
+}
+
+impl Default for ChartShadow {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl ChartShadow {
+    /// Create a new `ChartShadow` object to represent a chart element's
+    /// outer shadow: black, 60% transparent, blurred by 4 points, 3 points
+    /// away at 45 degrees, like Excel's "Offset: Bottom Right" preset.
+    ///
+    pub fn new() -> ChartShadow {
+        ChartShadow {
+            blur: 4.0,
+            distance: 3.0,
+            direction: 45,
+            color: Color::Black,
+            transparency: 60,
+        }
+    }
+
+    /// Set the blur radius of the shadow.
+    ///
+    /// # Parameters
+    ///
+    /// - `blur`: The blur radius in points, in the Excel range 0 to 100.
+    ///
+    pub fn set_blur(&mut self, blur: f64) -> &mut ChartShadow {
+        if (0.0..=100.0).contains(&blur) {
+            self.blur = blur;
+        } else {
+            eprintln!("Shadow blur '{blur}' must be in the Excel range 0 <= blur <= 100");
+        }
+        self
+    }
+
+    /// Set the distance of the shadow from the element.
+    ///
+    /// # Parameters
+    ///
+    /// - `distance`: The distance in points, in the Excel range 0 to 200.
+    ///
+    pub fn set_distance(&mut self, distance: f64) -> &mut ChartShadow {
+        if (0.0..=200.0).contains(&distance) {
+            self.distance = distance;
+        } else {
+            eprintln!(
+                "Shadow distance '{distance}' must be in the Excel range 0 <= distance <= 200"
+            );
+        }
+        self
+    }
+
+    /// Set the direction the shadow is thrown in.
+    ///
+    /// # Parameters
+    ///
+    /// - `direction`: The angle in degrees, in the Excel range 0 to 359:
+    ///   0 is to the right, 90 is downwards.
+    ///
+    pub fn set_direction(&mut self, direction: u16) -> &mut ChartShadow {
+        if (0..360).contains(&direction) {
+            self.direction = direction;
+        } else {
+            eprintln!(
+                "Shadow direction '{direction}' must be in the Excel range 0 <= direction < 360"
+            );
+        }
+        self
+    }
+
+    /// Set the color of the shadow.
+    ///
+    /// # Parameters
+    ///
+    /// - `color`: The color property defined by a [`Color`] enum value or
+    ///   a type that can convert [`Into`] a [`Color`].
+    ///
+    pub fn set_color(&mut self, color: impl Into<Color>) -> &mut ChartShadow {
+        let color = color.into();
+        if color.is_valid() {
+            self.color = color;
+        }
+        self
+    }
+
+    /// Set the transparency of the shadow.
+    ///
+    /// # Parameters
+    ///
+    /// - `transparency`: The color transparency in the range 0 <=
+    ///   transparency <= 100. The default value is 60.
+    ///
+    pub fn set_transparency(&mut self, transparency: u8) -> &mut ChartShadow {
+        if transparency <= 100 {
+            self.transparency = transparency;
+        }
+        self
     }
 }
 
