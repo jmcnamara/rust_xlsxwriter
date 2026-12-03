@@ -1649,6 +1649,8 @@ pub struct Worksheet {
     max_outline_col_level: u8,
     outline_symbols_above: bool,
     outline_symbols_left: bool,
+    collapsed_rows_above: Vec<RowNum>,
+    collapsed_cols_left: Vec<ColNum>,
     max_autofit_width: u32,
     max_autofit_row: RowNum,
 
@@ -1880,6 +1882,8 @@ impl Worksheet {
             max_outline_col_level: 0,
             outline_symbols_above: false,
             outline_symbols_left: false,
+            collapsed_rows_above: vec![],
+            collapsed_cols_left: vec![],
             background_image: None,
             max_autofit_width: MAX_AUTOFIT_WIDTH_PIXELS,
             max_autofit_row: ROW_MAX - 1,
@@ -6983,6 +6987,8 @@ impl Worksheet {
     /// See [`Worksheet::group_rows()`] above for an explanation on how to create
     /// sub-groupings.
     ///
+    /// Note, in "constant memory" mode this method must be called before the
+    /// first row of the group is written.
     ///
     /// # Parameters
     ///
@@ -7140,7 +7146,19 @@ impl Worksheet {
         // Set the collapsed property to the row after the collapsed group.
         self.set_collapsed_row(last_row + 1)?;
 
-        self.set_grouped_rows(first_row, last_row, true)
+        self.set_grouped_rows(first_row, last_row, true)?;
+
+        // Excel sets the collapsed property on the row before the group when
+        // the symbols are above. Store it for group_symbols_above() if needed.
+        if first_row > 0 {
+            if self.outline_symbols_above {
+                self.set_collapsed_row(first_row - 1)?;
+            } else {
+                self.collapsed_rows_above.push(first_row - 1);
+            }
+        }
+
+        Ok(self)
     }
 
     /// Group a range of columns into a worksheet outline group.
@@ -7514,7 +7532,19 @@ impl Worksheet {
         // Set the collapsed property to the column after the collapsed group.
         self.set_collapsed_column(last_col + 1)?;
 
-        self.set_grouped_columns(first_col, last_col, true)
+        self.set_grouped_columns(first_col, last_col, true)?;
+
+        // Excel sets the collapsed property on the column before the group when the
+        // symbols are to the left. Store it for group_symbols_to_left() if needed.
+        if first_col > 0 {
+            if self.outline_symbols_left {
+                self.set_collapsed_column(first_col - 1)?;
+            } else {
+                self.collapsed_cols_left.push(first_col - 1);
+            }
+        }
+
+        Ok(self)
     }
 
     /// Place the row outline group expand/collapse symbols above the range.
@@ -7588,6 +7618,16 @@ impl Worksheet {
     ///
     pub fn group_symbols_above(&mut self, enable: bool) -> &mut Worksheet {
         self.outline_symbols_above = enable;
+
+        // Set the collapsed property on the stored rows from any earlier calls
+        // to group_rows_collapsed(). The rows have already been checked so any
+        // error can be ignored.
+        if enable {
+            for row in mem::take(&mut self.collapsed_rows_above) {
+                let _ = self.set_collapsed_row(row);
+            }
+        }
+
         self
     }
 
@@ -7704,6 +7744,16 @@ impl Worksheet {
     ///
     pub fn group_symbols_to_left(&mut self, enable: bool) -> &mut Worksheet {
         self.outline_symbols_left = enable;
+
+        // Set the collapsed property on the stored columns from any earlier
+        // calls to group_columns_collapsed(). The columns have already been
+        // checked so any error can be ignored.
+        if enable {
+            for col in mem::take(&mut self.collapsed_cols_left) {
+                let _ = self.set_collapsed_column(col);
+            }
+        }
+
         self
     }
 

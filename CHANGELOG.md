@@ -5,6 +5,18 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.106.0] - Unreleased
+
+### Fixed
+
+- Fixed [`Worksheet::group_rows_collapsed()`] and
+  [`Worksheet::group_columns_collapsed()`] to set the collapsed property
+  correctly when used with [`Worksheet::group_symbols_above()`] or
+  [`Worksheet::group_symbols_to_left()`]. See [Issue #231].
+
+  [Issue #231]: https://github.com/jmcnamara/rust_xlsxwriter/issues/231
+
+
 ## [0.105.0] - 2026-11-29
 
 ### Fixed

@@ -889,6 +889,8 @@ mod optimize_embed_image02;
 mod optimize_outline01;
 #[cfg(feature = "constant_memory")]
 mod optimize_outline02;
+#[cfg(feature = "constant_memory")]
+mod optimize_outline03;
 #[cfg(feature = "serde")]
 #[cfg(feature = "constant_memory")]
 mod optimize_serde01;
@@ -1033,6 +1035,10 @@ mod outline03;
 mod outline04;
 mod outline05;
 mod outline06;
+mod outline07;
+mod outline08;
+mod outline09;
+mod outline10;
 mod overlay01;
 mod overlay02;
 mod overlay03;
