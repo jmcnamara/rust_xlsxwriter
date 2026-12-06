@@ -4,6 +4,7 @@ mod array_formula01;
 mod array_formula02;
 mod array_formula03;
 mod array_formula04;
+mod array_formula05;
 mod autofilter00;
 mod autofilter01;
 mod autofilter02;

@@ -752,13 +752,13 @@ impl Formula {
     pub fn new(formula: impl AsRef<str>) -> Formula {
         // Remove array formula braces and the leading = if they exist.
         let mut formula = formula.as_ref();
-        if let Some(stripped) = formula.strip_prefix('{') {
+        if let Some(stripped) = formula
+            .strip_prefix('{')
+            .and_then(|formula| formula.strip_suffix('}'))
+        {
             formula = stripped;
         }
         if let Some(stripped) = formula.strip_prefix('=') {
-            formula = stripped;
-        }
-        if let Some(stripped) = formula.strip_suffix('}') {
             formula = stripped;
         }
 

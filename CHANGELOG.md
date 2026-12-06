@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #232]: https://github.com/jmcnamara/rust_xlsxwriter/issues/232
 
+- Fixed [`Formula`] to keep the closing brace of formulas that end in an array
+  constant, like `={1,2,3}`. See [Issue #233].
+
+  [Issue #233]: https://github.com/jmcnamara/rust_xlsxwriter/issues/233
+
 
 ## [0.105.0] - 2026-11-29
 
