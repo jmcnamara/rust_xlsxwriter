@@ -7,7 +7,10 @@
 #[cfg(test)]
 mod chart_tests {
 
-    use crate::chart::{Chart, ChartFont, ChartRange, ChartSeries, ChartType, XlsxError};
+    use crate::chart::{
+        Chart, ChartFont, ChartRange, ChartSeries, ChartTrendline, ChartTrendlineType, ChartType,
+        XlsxError,
+    };
     use crate::test_functions::xml_to_vec;
     use crate::{xmlwriter, ChartRangeCacheDataType};
     use pretty_assertions::assert_eq;
@@ -76,6 +79,58 @@ mod chart_tests {
             .set_values("Sheet1!$B$1:$B$3");
         let result = chart.validate();
         assert!(matches!(result, Err(XlsxError::ChartError(_))));
+    }
+
+    #[test]
+    fn test_trendline_validation() {
+        // Check for the Polynomial trendline order range.
+        for (order, is_ok) in [(1, false), (2, true), (6, true), (7, false)] {
+            let mut chart = Chart::new(ChartType::Line);
+            chart
+                .add_series()
+                .set_values("Sheet1!$A$1:$A$8")
+                .set_trendline(
+                    ChartTrendline::new().set_type(ChartTrendlineType::Polynomial(order)),
+                );
+
+            assert_eq!(chart.validate().is_ok(), is_ok, "order = {order}");
+        }
+
+        // Check for the Moving Average trendline period range.
+        for (period, is_ok) in [(1, false), (2, true), (4, true), (255, true)] {
+            let mut chart = Chart::new(ChartType::Line);
+            chart
+                .add_series()
+                .set_values("Sheet1!$A$1:$A$256")
+                .set_trendline(
+                    ChartTrendline::new().set_type(ChartTrendlineType::MovingAverage(period)),
+                );
+
+            assert_eq!(chart.validate().is_ok(), is_ok, "period = {period}");
+        }
+
+        // Check for the Moving Average trendline period limit of the number of
+        // data points minus 1.
+        for (period, is_ok) in [(9, true), (10, false), (20, false)] {
+            let mut chart = Chart::new(ChartType::Line);
+            chart
+                .add_series()
+                .set_values("Sheet1!$A$1:$A$10")
+                .set_trendline(
+                    ChartTrendline::new().set_type(ChartTrendlineType::MovingAverage(period)),
+                );
+
+            assert_eq!(chart.validate().is_ok(), is_ok, "period = {period}");
+        }
+
+        // Check that the data point limit isn't applied to formula string ranges.
+        let mut chart = Chart::new(ChartType::Line);
+        chart
+            .add_series()
+            .set_values("=(Sheet1!$A$1:$A$2,Sheet1!$A$5:$A$6)")
+            .set_trendline(ChartTrendline::new().set_type(ChartTrendlineType::MovingAverage(20)));
+
+        assert!(chart.validate().is_ok());
     }
 
     #[test]

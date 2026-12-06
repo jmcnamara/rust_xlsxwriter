@@ -16,6 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #231]: https://github.com/jmcnamara/rust_xlsxwriter/issues/231
 
+- Fixed the range checks for [`ChartTrendlineType::Polynomial`] (order 2-6) and
+  [`ChartTrendlineType::MovingAverage`] (period 2-255). See [Issue #232].
+
+  [Issue #232]: https://github.com/jmcnamara/rust_xlsxwriter/issues/232
+
 
 ## [0.105.0] - 2026-11-29
 

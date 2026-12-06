@@ -2726,7 +2726,7 @@ impl Chart {
 
             // Validate Polynomial trendline range.
             if let ChartTrendlineType::Polynomial(order) = series.trendline.trend_type {
-                if !(2..6).contains(&order) {
+                if !(2..=6).contains(&order) {
                     return Err(XlsxError::ChartError(
                         "Chart series Polynomial trendline order must be in the Excel range 2-6"
                             .to_string(),
@@ -2736,11 +2736,20 @@ impl Chart {
 
             // Validate Moving Average trendline range.
             if let ChartTrendlineType::MovingAverage(period) = series.trendline.trend_type {
-                if !(2..4).contains(&period) {
+                if period < 2 {
                     return Err(XlsxError::ChartError(
-                        "Chart series Moving Average trendline period must be in the Excel range 2-4"
+                        "Chart series Moving Average trendline period must be in the Excel range 2-255"
                             .to_string(),
                     ));
+                }
+
+                // Excel limits the period to N-1 points and 255 (checked above). However,
+                // we only check this for ranges that are not formula strings.
+                let num_points = series.value_range.number_of_points();
+                if !series.value_range.is_formula_string_only && usize::from(period) >= num_points {
+                    return Err(XlsxError::ChartError(format!(
+                        "Chart Moving Average period '{period}' must be less than the number of data points '{num_points}'"
+                    )));
                 }
             }
         }
@@ -16436,7 +16445,8 @@ pub enum ChartTrendlineType {
     Power,
 
     /// Display a moving average trendline. The period of the moving average can
-    /// be specified in the range 2-4.
+    /// be specified in the range 2-255, and must be less than the number of
+    /// data points in the series.
     MovingAverage(u8),
 }
 
