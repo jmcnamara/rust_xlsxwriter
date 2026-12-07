@@ -13091,7 +13091,7 @@ impl Worksheet {
         self.first_sheet = enable;
 
         // First visible worksheet cannot be hidden.
-        if self.selected {
+        if self.first_sheet {
             self.visible = Visible::Default;
         }
         self

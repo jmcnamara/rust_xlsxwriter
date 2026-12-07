@@ -45,6 +45,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #237]: https://github.com/jmcnamara/rust_xlsxwriter/issues/237
 
+- Fixed [`Worksheet::set_first_tab()`] to unhide a hidden worksheet. See
+  [Issue #238].
+
+  [Issue #238]: https://github.com/jmcnamara/rust_xlsxwriter/issues/238
+
 
 ## [0.105.0] - 2026-11-29
 
