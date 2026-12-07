@@ -13896,15 +13896,7 @@ impl Worksheet {
     ///
     pub fn set_header(&mut self, header: impl Into<String>) -> &mut Worksheet {
         let header = header.into();
-        let header_expanded = header
-            .replace("&[Tab]", "&A")
-            .replace("&[Date]", "&D")
-            .replace("&[File]", "&F")
-            .replace("&[Page]", "&P")
-            .replace("&[Path]", "&Z")
-            .replace("&[Time]", "&T")
-            .replace("&[Pages]", "&N")
-            .replace("&[Picture]", "&G");
+        let header_expanded = Self::expand_header_footer_codes(&header);
 
         if utf16_len(&header_expanded) > 255 {
             eprintln!("Header string exceeds Excel's limit of 255 characters.");
@@ -13930,15 +13922,7 @@ impl Worksheet {
     ///
     pub fn set_footer(&mut self, footer: impl Into<String>) -> &mut Worksheet {
         let footer = footer.into();
-        let footer_expanded = footer
-            .replace("&[Tab]", "&A")
-            .replace("&[Date]", "&D")
-            .replace("&[File]", "&F")
-            .replace("&[Page]", "&P")
-            .replace("&[Path]", "&Z")
-            .replace("&[Time]", "&T")
-            .replace("&[Pages]", "&N")
-            .replace("&[Picture]", "&G");
+        let footer_expanded = Self::expand_header_footer_codes(&footer);
 
         if utf16_len(&footer_expanded) > 255 {
             eprintln!("Footer string exceeds Excel's limit of 255 characters.");
@@ -17731,6 +17715,50 @@ impl Worksheet {
             || self.header_footer_images[5].is_some()
     }
 
+    // Convert header/footer long codes like "&[Page]" to the short codes like
+    // "&P" that Excel stores. Also handle "&&" as a literal ampersand so
+    // "&&[Page]" isn't converted.
+    fn expand_header_footer_codes(string: &str) -> String {
+        const CODES: [(&str, &str); 8] = [
+            ("[Tab]", "A"),
+            ("[Date]", "D"),
+            ("[File]", "F"),
+            ("[Page]", "P"),
+            ("[Path]", "Z"),
+            ("[Time]", "T"),
+            ("[Pages]", "N"),
+            ("[Picture]", "G"),
+        ];
+
+        let mut expanded = String::with_capacity(128);
+        let mut remainder = string;
+
+        // Look for a start "&".
+        while let Some(position) = remainder.find('&') {
+            expanded.push_str(&remainder[..=position]);
+            remainder = &remainder[position + 1..];
+
+            // Handle "&&" as a literal ampersand.
+            if let Some(stripped) = remainder.strip_prefix('&') {
+                expanded.push('&');
+                remainder = stripped;
+                continue;
+            }
+
+            // Convert the long codes after the "&".
+            for (code, short_code) in CODES {
+                if let Some(stripped) = remainder.strip_prefix(code) {
+                    expanded.push_str(short_code);
+                    remainder = stripped;
+                    break;
+                }
+            }
+        }
+
+        expanded.push_str(remainder);
+        expanded
+    }
+
     // Check that there is a header/footer &[Picture] variable in the correct
     // position to match the corresponding image object.
     fn verify_header_footer_image(string: &str, position: &HeaderImagePosition) -> bool {
@@ -20552,16 +20580,7 @@ impl Worksheet {
 
     // Write the <oddHeader> element.
     fn write_odd_header(&mut self) {
-        let header = self
-            .header
-            .replace("&[Tab]", "&A")
-            .replace("&[Date]", "&D")
-            .replace("&[File]", "&F")
-            .replace("&[Page]", "&P")
-            .replace("&[Path]", "&Z")
-            .replace("&[Time]", "&T")
-            .replace("&[Pages]", "&N")
-            .replace("&[Picture]", "&G");
+        let header = Self::expand_header_footer_codes(&self.header);
 
         xml_data_element_only(
             &mut self.writer,
@@ -20572,16 +20591,7 @@ impl Worksheet {
 
     // Write the <oddFooter> element.
     fn write_odd_footer(&mut self) {
-        let footer = self
-            .footer
-            .replace("&[Tab]", "&A")
-            .replace("&[Date]", "&D")
-            .replace("&[File]", "&F")
-            .replace("&[Page]", "&P")
-            .replace("&[Path]", "&Z")
-            .replace("&[Time]", "&T")
-            .replace("&[Pages]", "&N")
-            .replace("&[Picture]", "&G");
+        let footer = Self::expand_header_footer_codes(&self.footer);
 
         xml_data_element_only(
             &mut self.writer,

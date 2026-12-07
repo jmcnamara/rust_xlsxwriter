@@ -1227,6 +1227,30 @@ mod worksheet_tests {
     }
 
     #[test]
+    fn test_expand_header_footer_codes() {
+        let strings = [
+            // Check for the long codes.
+            ("&L&[Tab]&C&[Date]&R&[File]", "&L&A&C&D&R&F"),
+            ("&L&[Page]&C&[Path]&R&[Time]", "&L&P&C&Z&R&T"),
+            ("&L&[Pages]&C&[Picture]", "&L&N&C&G"),
+            // Check for escaped ampersands before the codes.
+            ("&C&&[Page]", "&C&&[Page]"),
+            ("&C&&&[Page]", "&C&&&P"),
+            ("&C&&&&[Page]", "&C&&&&[Page]"),
+            ("&C&&[Picture]", "&C&&[Picture]"),
+            // Check for strings without codes.
+            ("", ""),
+            ("&", "&"),
+            ("&[Foo]", "&[Foo]"),
+            ("Page &P of &N", "Page &P of &N"),
+        ];
+
+        for (string, expected) in strings {
+            assert_eq!(expected, Worksheet::expand_header_footer_codes(string));
+        }
+    }
+
+    #[test]
     fn test_autofilter_with_escapes() {
         let mut worksheet = Worksheet::new();
         worksheet.autofilter(0, 0, 3, 1).unwrap();

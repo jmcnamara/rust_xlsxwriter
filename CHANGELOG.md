@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #236]: https://github.com/jmcnamara/rust_xlsxwriter/issues/236
 
+- Fixed [`Worksheet::set_header()`] and [`Worksheet::set_footer()`] to keep
+  escaped codes like `&&[Page]` as literal text. See [Issue #237].
+
+  [Issue #237]: https://github.com/jmcnamara/rust_xlsxwriter/issues/237
+
 
 ## [0.105.0] - 2026-11-29
 
