@@ -5566,10 +5566,12 @@ impl Worksheet {
         let image_width = image.scaled_width().round() as u32;
         let image_height = image.scaled_height().round() as u32;
 
+        // The image isn't scaled if the row or column is hidden or has zero
+        // size so it may be larger than the cell.
         if image_height == row_height {
-            x_offset = (column_width - image_width) / 2;
+            x_offset = column_width.saturating_sub(image_width) / 2;
         } else {
-            y_offset = (row_height - image_height) / 2;
+            y_offset = row_height.saturating_sub(image_height) / 2;
         }
 
         image.x_offset = x_offset;

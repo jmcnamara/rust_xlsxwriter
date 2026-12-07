@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #233]: https://github.com/jmcnamara/rust_xlsxwriter/issues/233
 
+- Fixed [`Worksheet::insert_image_fit_to_cell_centered()`] overflow when the
+  row or column is hidden or has zero size. See [Issue #234].
+
+  [Issue #234]: https://github.com/jmcnamara/rust_xlsxwriter/issues/234
+
 
 ## [0.105.0] - 2026-11-29
 

@@ -10,8 +10,8 @@ mod worksheet_tests {
     use crate::test_functions::xml_to_vec;
     use crate::worksheet::*;
     use crate::{
-        DataValidation, FilterCondition, FilterCriteria, Format, Sparkline, Table, TableColumn,
-        Url, XlsxError,
+        DataValidation, FilterCondition, FilterCriteria, Format, Image, Sparkline, Table,
+        TableColumn, Url, XlsxError,
     };
     use pretty_assertions::assert_eq;
     use std::collections::HashMap;
@@ -1403,5 +1403,48 @@ mod worksheet_tests {
 
         // Check for the widths of rows before the max autofit row only.
         assert_eq!(autofit_widths(&worksheet), vec![(0, 40)]);
+    }
+
+    #[test]
+    fn test_insert_image_fit_to_cell_centered_zero_size() {
+        let image = Image::new("tests/input/images/red.png").unwrap();
+
+        // Check for a centered image in a row with a height of zero.
+        let mut worksheet = Worksheet::new();
+        worksheet.set_row_height_pixels(1, 0).unwrap();
+        worksheet
+            .insert_image_fit_to_cell_centered(1, 0, &image)
+            .unwrap();
+
+        assert!(worksheet.images.contains_key(&(1, 0, 0, 0)));
+
+        // Check for a centered image in a hidden row.
+        let mut worksheet = Worksheet::new();
+        worksheet.set_row_hidden(1).unwrap();
+        worksheet
+            .insert_image_fit_to_cell_centered(1, 0, &image)
+            .unwrap();
+
+        assert!(worksheet.images.contains_key(&(1, 0, 0, 0)));
+
+        // Check for a centered image in a hidden column.
+        let mut worksheet = Worksheet::new();
+        worksheet.set_column_hidden(1).unwrap();
+        worksheet
+            .insert_image_fit_to_cell_centered(0, 1, &image)
+            .unwrap();
+
+        assert!(worksheet.images.contains_key(&(0, 1, 0, 0)));
+
+        // Check for a centered image in a hidden column with an image that is
+        // the same height as the row.
+        let mut worksheet = Worksheet::new();
+        worksheet.set_row_height_pixels(0, 32).unwrap();
+        worksheet.set_column_hidden(1).unwrap();
+        worksheet
+            .insert_image_fit_to_cell_centered(0, 1, &image)
+            .unwrap();
+
+        assert!(worksheet.images.contains_key(&(0, 1, 0, 0)));
     }
 }
