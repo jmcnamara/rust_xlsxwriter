@@ -32,9 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Issue #234]: https://github.com/jmcnamara/rust_xlsxwriter/issues/234
 
 - Fixed the icon set and VBA name error messages to show the values instead of
-  the `{num_rules}` and `{name}` placeholders. See [Issue #235].
+  the `{}` placeholders. See [Issue #235].
 
   [Issue #235]: https://github.com/jmcnamara/rust_xlsxwriter/issues/235
+
+- Fixed issue in [`Worksheet::set_print_first_page_number()`]. See [Issue #236].
+
+  [Issue #236]: https://github.com/jmcnamara/rust_xlsxwriter/issues/236
 
 
 ## [0.105.0] - 2026-11-29

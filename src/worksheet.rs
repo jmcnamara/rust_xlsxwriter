@@ -19378,6 +19378,10 @@ impl Worksheet {
             attributes.push(("scale", self.print_scale.to_string()));
         }
 
+        if self.first_page_number > 1 {
+            attributes.push(("firstPageNumber", self.first_page_number.to_string()));
+        }
+
         if self.fit_to_page {
             if self.fit_width != 1 {
                 attributes.push(("fitToWidth", self.fit_width.to_string()));
@@ -19397,16 +19401,16 @@ impl Worksheet {
             attributes.push(("orientation", "landscape".to_string()));
         }
 
-        if self.first_page_number > 0 {
-            attributes.push(("useFirstPageNumber", self.first_page_number.to_string()));
-        }
-
         if self.print_black_and_white {
             attributes.push(("blackAndWhite", "1".to_string()));
         }
 
         if self.print_draft {
             attributes.push(("draft", "1".to_string()));
+        }
+
+        if self.first_page_number > 0 {
+            attributes.push(("useFirstPageNumber", "1".to_string()));
         }
 
         attributes.push(("horizontalDpi", "200".to_string()));
