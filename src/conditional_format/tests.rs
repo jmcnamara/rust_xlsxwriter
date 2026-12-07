@@ -114,7 +114,10 @@ mod conditional_format_tests {
             .set_icon_type(ConditionalFormatIconType::ThreeArrows)
             .set_icons(&icons);
         let result = conditional_format.validate();
-        assert!(matches!(result, Err(XlsxError::ConditionalFormatError(_))));
+        assert!(matches!(
+            result,
+            Err(XlsxError::ConditionalFormatError(message)) if message.starts_with("Found '2' icon rules")
+        ));
 
         // Check validation of the number of user supplied rules. 4 icon style.
         let icons = [
@@ -126,7 +129,10 @@ mod conditional_format_tests {
             .set_icon_type(ConditionalFormatIconType::FourArrows)
             .set_icons(&icons);
         let result = conditional_format.validate();
-        assert!(matches!(result, Err(XlsxError::ConditionalFormatError(_))));
+        assert!(matches!(
+            result,
+            Err(XlsxError::ConditionalFormatError(message)) if message.starts_with("Found '3' icon rules")
+        ));
 
         // Check validation of the number of user supplied rules. 5 icon style.
         let icons = [
@@ -139,7 +145,10 @@ mod conditional_format_tests {
             .set_icon_type(ConditionalFormatIconType::FiveArrows)
             .set_icons(&icons);
         let result = conditional_format.validate();
-        assert!(matches!(result, Err(XlsxError::ConditionalFormatError(_))));
+        assert!(matches!(
+            result,
+            Err(XlsxError::ConditionalFormatError(message)) if message.starts_with("Found '4' icon rules")
+        ));
     }
 
     #[test]

@@ -6064,7 +6064,7 @@ impl ConditionalFormatIconSet {
             | ConditionalFormatIconType::ThreeSymbolsCircled
             | ConditionalFormatIconType::ThreeSymbols => {
                 if num_rules != 3 {
-                    let error_message = "Found '{num_rules}' icon rules. Three symbol Icon Sets must have 3 icon rules.".to_string();
+                    let error_message = format!("Found '{num_rules}' icon rules. Three symbol Icon Sets must have 3 icon rules.");
                     return Err(XlsxError::ConditionalFormatError(error_message));
                 }
             }
@@ -6074,7 +6074,7 @@ impl ConditionalFormatIconSet {
             | ConditionalFormatIconType::FourHistograms
             | ConditionalFormatIconType::FourTrafficLights => {
                 if num_rules != 4 {
-                    let error_message = "Found '{num_rules}' icon rules. Four symbol Icon Sets must have 4 icon rules.".to_string();
+                    let error_message = format!("Found '{num_rules}' icon rules. Four symbol Icon Sets must have 4 icon rules.");
                     return Err(XlsxError::ConditionalFormatError(error_message));
                 }
             }
@@ -6084,7 +6084,7 @@ impl ConditionalFormatIconSet {
             | ConditionalFormatIconType::FiveHistograms
             | ConditionalFormatIconType::FiveQuadrants => {
                 if num_rules != 5 {
-                    let error_message = "Found '{num_rules}' icon rules. Five symbol Icon Sets must have 5 icon rules.".to_string();
+                    let error_message = format!("Found '{num_rules}' icon rules. Five symbol Icon Sets must have 5 icon rules.");
                     return Err(XlsxError::ConditionalFormatError(error_message));
                 }
             }

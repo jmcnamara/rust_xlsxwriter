@@ -1293,23 +1293,23 @@ pub(crate) fn validate_vba_name(name: &str) -> Result<(), XlsxError> {
 
     // Check that name is <= 31, an Excel limit.
     if utf16_len(name) > 31 {
-        return Err(XlsxError::VbaNameError(
-            "VBA name exceeds Excel limit of 31 characters: {name}".to_string(),
-        ));
+        return Err(XlsxError::VbaNameError(format!(
+            "VBA name exceeds Excel limit of 31 characters: {name}"
+        )));
     }
 
     // Check for anything other than letters, numbers, and underscores.
     if !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-        return Err(XlsxError::VbaNameError(
-            "VBA name contains non-word character: {name}".to_string(),
-        ));
+        return Err(XlsxError::VbaNameError(format!(
+            "VBA name contains non-word character: {name}"
+        )));
     }
 
     // Check that the name starts with a letter.
     if !name.chars().next().unwrap().is_alphabetic() {
-        return Err(XlsxError::VbaNameError(
-            "VBA name must start with letter character: {name}".to_string(),
-        ));
+        return Err(XlsxError::VbaNameError(format!(
+            "VBA name must start with letter character: {name}"
+        )));
     }
 
     Ok(())
