@@ -126,4 +126,49 @@ mod custom_tests {
 
         assert_eq!(expected, got);
     }
+
+    #[test]
+    fn test_format_r8() {
+        // Tests that custom property number/vt:r8 values are formatted correctly.
+        let numbers = [
+            // Check for numbers that don't need an exponent.
+            (0.0, "0"),
+            (1.5, "1.5"),
+            (-2.25, "-2.25"),
+            (0.001, "0.001"),
+            (0.0001, "0.0001"),
+            (1e14, "100000000000000"),
+            (123456789.0, "123456789"),
+            // Check for numbers rounded to 15 digits, as in Excel.
+            (0.1 + 0.2, "0.3"),
+            (1.0 / 3.0, "0.333333333333333"),
+            (2.0 / 3.0, "0.666666666666667"),
+            (1.0 / 3.0 * 1e15, "333333333333333"),
+            (1.0 / 3.0 * 0.001, "0.000333333333333333"),
+            (-0.00012345678901234567, "-0.000123456789012346"),
+            // Check for large and small numbers that use an exponent.
+            (1e15, "1E+15"),
+            (1e16, "1E+16"),
+            (1e21, "1E+21"),
+            (1e22, "1E+22"),
+            (-1e21, "-1E+21"),
+            (1e-21, "1E-21"),
+            (-1.5e-10, "-1.5E-10"),
+            (999999999999999.5, "1E+15"),
+            (1.0 / 3.0 * 1e16, "3.33333333333333E+15"),
+            (1.0 / 3.0 * 0.0001, "3.33333333333333E-05"),
+            (1.0 / 3.0 * 0.00001, "3.33333333333333E-06"),
+            (1.0 / 3.0 * 1e-300, "3.33333333333333E-301"),
+            (-1.0 / 3.0 * 1e300, "-3.33333333333333E+299"),
+            (-1234567890123456.8, "-1.23456789012346E+15"),
+            (-f64::MIN_POSITIVE, "-2.2250738585072E-308"),
+            // Check for numbers that overflow when rounded to 15 digits.
+            (f64::MAX, "1.7976931348623E+308"),
+            (-f64::MAX, "-1.7976931348623E+308"),
+        ];
+
+        for (number, expected) in numbers {
+            assert_eq!(expected, Custom::format_r8(number));
+        }
+    }
 }

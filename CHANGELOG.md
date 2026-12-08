@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #238]: https://github.com/jmcnamara/rust_xlsxwriter/issues/238
 
+- Fixed `f64` formatting in custom document properties. See [Issue #239].
+
+  [Issue #239]: https://github.com/jmcnamara/rust_xlsxwriter/issues/239
+
 
 ## [0.105.0] - 2026-11-29
 

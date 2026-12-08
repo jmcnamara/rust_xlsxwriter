@@ -111,7 +111,52 @@ impl Custom {
 
     // Write the <vt:r8> element.
     fn write_vt_r_8(&mut self, number: f64) {
-        xml_data_element_only(&mut self.writer, "vt:r8", &number.to_string());
+        xml_data_element_only(&mut self.writer, "vt:r8", &Self::format_r8(number));
+    }
+
+    // Format a f64 number for the <vt:r8> element in the same way as Excel,
+    // which is like the printf "%.15G" format.
+    fn format_r8(number: f64) -> String {
+        let string = Self::format_g(number, 15);
+        if string.parse::<f64>().is_ok_and(f64::is_finite) {
+            string
+        } else {
+            Self::format_g(number, 14)
+        }
+    }
+
+    // Format a f64 number like the printf "%.*G" format with the given number
+    // of significant digits.
+    fn format_g(number: f64, digits: u8) -> String {
+        if !number.is_finite() || number == 0.0 {
+            return number.to_string();
+        }
+
+        // Round to the significant digits first to get the exponent.
+        let precision = usize::from(digits - 1);
+        let string = format!("{number:.precision$E}");
+        let Some((mantissa, exponent)) = string.split_once('E') else {
+            return string;
+        };
+
+        let exponent = exponent.parse::<i32>().unwrap_or_default();
+        if exponent < -4 || exponent >= i32::from(digits) {
+            let mantissa = Self::trim_zeros(mantissa);
+            format!("{mantissa}E{exponent:+03}")
+        } else {
+            let decimals = (i32::from(digits - 1) - exponent) as usize;
+            Self::trim_zeros(&format!("{number:.decimals$}")).to_string()
+        }
+    }
+
+    // Remove trailing zeros, and a trailing decimal point, after a decimal
+    // point, like printf/Excel.
+    fn trim_zeros(string: &str) -> &str {
+        if string.contains('.') {
+            string.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            string
+        }
     }
 
     // Write the <vt:bool> element.
