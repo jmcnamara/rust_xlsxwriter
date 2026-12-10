@@ -8,8 +8,8 @@
 mod chart_tests {
 
     use crate::chart::{
-        Chart, ChartFont, ChartRange, ChartSeries, ChartTrendline, ChartTrendlineType, ChartType,
-        XlsxError,
+        Chart, ChartFont, ChartRange, ChartSeries, ChartTitle, ChartTrendline, ChartTrendlineType,
+        ChartType, XlsxError,
     };
     use crate::test_functions::xml_to_vec;
     use crate::{xmlwriter, ChartRangeCacheDataType};
@@ -360,6 +360,25 @@ mod chart_tests {
 
         let got = xmlwriter::cursor_to_str(&chart.writer);
         let expected = r#"<a:defRPr sz="113"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_write_values_with_escapes() {
+        let mut chart = Chart::new(ChartType::Bar);
+        let mut title = ChartTitle::new();
+        title.name = "a_x0041_b".to_string();
+
+        // Check for escaped _xHHHH_ strings in <c:v> elements.
+        chart.write_tx_value(&title);
+        chart.write_pt(0, "a_x0041_b");
+
+        let got = xmlwriter::cursor_to_str(&chart.writer);
+        let expected = concat!(
+            "<c:tx><c:v>a_x005F_x0041_b</c:v></c:tx>",
+            r#"<c:pt idx="0"><c:v>a_x005F_x0041_b</c:v></c:pt>"#,
+        );
 
         assert_eq!(expected, got);
     }

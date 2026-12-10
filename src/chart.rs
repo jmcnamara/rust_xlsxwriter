@@ -746,8 +746,8 @@ use std::{fmt, mem, sync::OnceLock};
 use crate::drawing::{DrawingObject, DrawingType};
 use crate::utility::{self, utf16_len, ToXmlBoolean};
 use crate::xmlwriter::{
-    xml_data_element_only, xml_declaration, xml_empty_tag, xml_empty_tag_only, xml_end_tag,
-    xml_start_tag, xml_start_tag_only,
+    escape_xml_escapes, xml_data_element_only, xml_declaration, xml_empty_tag, xml_empty_tag_only,
+    xml_end_tag, xml_start_tag, xml_start_tag_only,
 };
 
 use crate::{
@@ -4231,7 +4231,7 @@ impl Chart {
         let attributes = [("idx", index.to_string())];
 
         xml_start_tag(&mut self.writer, "c:pt", &attributes);
-        xml_data_element_only(&mut self.writer, "c:v", value);
+        xml_data_element_only(&mut self.writer, "c:v", &escape_xml_escapes(value));
         xml_end_tag(&mut self.writer, "c:pt");
     }
 
@@ -6371,7 +6371,7 @@ impl Chart {
     fn write_tx_value(&mut self, title: &ChartTitle) {
         xml_start_tag_only(&mut self.writer, "c:tx");
 
-        xml_data_element_only(&mut self.writer, "c:v", &title.name);
+        xml_data_element_only(&mut self.writer, "c:v", &escape_xml_escapes(&title.name));
 
         xml_end_tag(&mut self.writer, "c:tx");
     }

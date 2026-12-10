@@ -218,7 +218,8 @@ mod app_tests {
 
         app.properties = DocProperties::new()
             .set_manager("a_x0041_b")
-            .set_company("a_x0041_b");
+            .set_company("a_x0041_b")
+            .set_hyperlink_base("a_x0041_b");
 
         app.add_heading_pair("Worksheets", 1);
         app.add_part_name("a_x0041_b");
@@ -254,6 +255,7 @@ mod app_tests {
                 <Company>a_x005f_x0041_b</Company>
                 <LinksUpToDate>false</LinksUpToDate>
                 <SharedDoc>false</SharedDoc>
+                <HyperlinkBase>a_x005f_x0041_b</HyperlinkBase>
                 <HyperlinksChanged>false</HyperlinksChanged>
                 <AppVersion>12.0000</AppVersion>
                 </Properties>

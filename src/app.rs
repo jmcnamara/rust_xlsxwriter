@@ -236,7 +236,7 @@ impl App {
             xml_data_element_only(
                 &mut self.writer,
                 "HyperlinkBase",
-                &self.properties.hyperlink_base,
+                &escape_attribute_escapes(&self.properties.hyperlink_base),
             );
         }
     }

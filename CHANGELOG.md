@@ -54,6 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #239]: https://github.com/jmcnamara/rust_xlsxwriter/issues/239
 
+- Fixed `_xHHHH_` escaping in the [`DocProperties::set_hyperlink_base()`]
+  document property, and some other locations. See [Issue #240].
+
+  [Issue #240]: https://github.com/jmcnamara/rust_xlsxwriter/issues/240
+
 
 ## [0.105.0] - 2026-11-29
 
