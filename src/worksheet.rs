@@ -18264,6 +18264,9 @@ impl Worksheet {
                     format: None,
                 };
                 self.changed_rows.insert(row, row_options);
+
+                // Store max worksheet outline row level.
+                self.max_outline_row_level = std::cmp::max(1, self.max_outline_row_level);
             }
         }
 
@@ -18363,6 +18366,9 @@ impl Worksheet {
                     format: None,
                 };
                 self.changed_cols.insert(column, col_options);
+
+                // Store max worksheet outline column level.
+                self.max_outline_col_level = std::cmp::max(1, self.max_outline_col_level);
             }
         }
 

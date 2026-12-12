@@ -59,6 +59,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #240]: https://github.com/jmcnamara/rust_xlsxwriter/issues/240
 
+- Fixed the worksheet outline level when [`Worksheet::group_rows()`] or
+  [`Worksheet::group_columns()`] is used on rows or columns without other
+  settings. See [Issue #241].
+
+  [Issue #241]: https://github.com/jmcnamara/rust_xlsxwriter/issues/241
+
 
 ## [0.105.0] - 2026-11-29
 
