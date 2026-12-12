@@ -351,6 +351,62 @@ mod chart_tests {
     }
 
     #[test]
+    fn test_range_from_string_invalid_cells() {
+        // Check for invalid cell references that aren't ranges.
+        let range_strings = [
+            "Sheet1!A0",
+            "Sheet1!A4294967297",
+            "Sheet1!CRXQ1",
+            "!CRXQ1",
+            "Sheet1!A1:A0",
+            "Sheet1!A1:B2:C3",
+        ];
+
+        for range_string in range_strings {
+            let range = ChartRange::new_from_string(range_string);
+            assert!(!range.has_data(), "{range_string}");
+            assert_eq!(range_string, range.range_string);
+        }
+
+        // Check for cell references outside Excel's limits that are ranges but fail validation.
+        let range_strings = ["Sheet1!A1048577", "Sheet1!XFE1", "Sheet1!A1:A1048577"];
+
+        for range_string in range_strings {
+            let range = ChartRange::new_from_string(range_string);
+            assert!(range.has_data(), "{range_string}");
+            assert!(range.validate().is_err(), "{range_string}");
+        }
+
+        // Check for cell references at Excel's limits.
+        let range = ChartRange::new_from_string("Sheet1!XFD1048576");
+        assert_eq!("Sheet1!$XFD$1048576", range.formula_string());
+        assert!(range.validate().is_ok());
+
+        // Check for a lone quote in the sheet name.
+        let range = ChartRange::new_from_string("'!A1");
+        assert_eq!("'", range.sheet_name);
+    }
+
+    #[test]
+    fn test_title_name_with_invalid_range() {
+        // Check for titles with invalid ranges that are used as literal names.
+        for name in ["Sheet1!A0", "Sheet1!A1048577", "Sheet1!XFE1", "'!A1"] {
+            let mut title = ChartTitle::new();
+            title.set_name(name);
+
+            assert_eq!(name, title.name);
+            assert!(!title.range.has_data(), "{name}");
+        }
+
+        // Check for a valid title range.
+        let mut title = ChartTitle::new();
+        title.set_name("Sheet1!B1");
+
+        assert!(title.name.is_empty());
+        assert_eq!("Sheet1!$B$1", title.range.formula_string());
+    }
+
+    #[test]
     fn test_write_font_elements_fractional_size() {
         let mut chart = Chart::new(ChartType::Bar);
         let mut font = ChartFont::new();

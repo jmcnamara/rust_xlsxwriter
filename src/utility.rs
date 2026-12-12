@@ -112,9 +112,10 @@ pub fn column_name_to_number(column: &str) -> ColNum {
         return 0;
     }
 
-    let mut col_num = 0;
+    let mut col_num: ColNum = 0;
     for char in column.chars() {
-        col_num = (col_num * 26) + (char as u16 - 'A' as u16 + 1);
+        let digit = (char as u16).saturating_sub('A' as u16) + 1;
+        col_num = col_num.saturating_mul(26).saturating_add(digit);
     }
 
     col_num - 1

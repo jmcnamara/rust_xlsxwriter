@@ -8464,39 +8464,21 @@ impl ChartRange {
             let range = &range_string[position + 1..].replace('$', "");
 
             if utility::is_valid_range(range) {
-                sheet_name = &range_string[..position];
-                match range.find(':') {
+                let cells = match range.split_once(':') {
                     // Multi-cell range like A1:A5.
-                    Some(position) => {
-                        let first_cell = &range[..position];
-                        let last_cell = &range[position + 1..];
-
-                        let (first_col_string, first_row_string) =
-                            utility::split_cell_reference(first_cell);
-                        let (last_col_string, last_row_string) =
-                            utility::split_cell_reference(last_cell);
-
-                        first_row = first_row_string.parse::<u32>().unwrap_or_default();
-                        first_row = first_row.saturating_sub(1);
-
-                        last_row = last_row_string.parse::<u32>().unwrap_or_default();
-                        last_row = last_row.saturating_sub(1);
-
-                        first_col = utility::column_name_to_number(&first_col_string);
-                        last_col = utility::column_name_to_number(&last_col_string);
+                    Some((first_cell, last_cell)) => {
+                        Self::parse_cell(first_cell).zip(Self::parse_cell(last_cell))
                     }
-                    None => {
-                        // Single-cell range like A1.
-                        let (first_col_string, first_row_string) =
-                            utility::split_cell_reference(range);
+                    // Single-cell range like A1.
+                    None => Self::parse_cell(range).map(|cell| (cell, cell)),
+                };
 
-                        first_row = first_row_string.parse::<u32>().unwrap_or_default();
-                        first_row = first_row.saturating_sub(1);
-
-                        first_col = utility::column_name_to_number(&first_col_string);
-                        last_row = first_row;
-                        last_col = first_col;
-                    }
+                if let Some(((row1, col1), (row2, col2))) = cells {
+                    sheet_name = &range_string[..position];
+                    first_row = row1;
+                    first_col = col1;
+                    last_row = row2;
+                    last_col = col2;
                 }
             }
         }
@@ -8507,8 +8489,11 @@ impl ChartRange {
         }
 
         // Strip the quotes from quoted sheet names.
-        if sheet_name.starts_with('\'') && sheet_name.ends_with('\'') {
-            sheet_name = &sheet_name[1..sheet_name.len() - 1];
+        if let Some(stripped) = sheet_name
+            .strip_prefix('\'')
+            .and_then(|sheet_name| sheet_name.strip_suffix('\''))
+        {
+            sheet_name = stripped;
         }
 
         ChartRange {
@@ -8521,6 +8506,30 @@ impl ChartRange {
             is_formula_string_only: false,
             cache: ChartRangeCacheData::new(),
         }
+    }
+
+    // Convert an A1 style cell reference into zero indexed row and column
+    // numbers. Returns None if the cell reference isn't valid. Values outside
+    // Excel's limits are returned so that validate() can report them.
+    fn parse_cell(cell: &str) -> Option<(RowNum, ColNum)> {
+        let (col_name, row_name) = utility::split_cell_reference(cell);
+
+        if col_name.is_empty()
+            || col_name.len() > 3
+            || !col_name.chars().all(|c| c.is_ascii_uppercase())
+            || !row_name.chars().all(|c| c.is_ascii_digit())
+        {
+            return None;
+        }
+
+        let row = row_name.parse::<RowNum>().ok()?;
+        let col = utility::column_name_to_number(&col_name);
+
+        if row == 0 {
+            return None;
+        }
+
+        Some((row - 1, col))
     }
 
     // Convert the row/col range into a chart range string.
@@ -8966,10 +8975,11 @@ impl ChartTitle {
     {
         self.range = name.new_chart_range();
 
-        // If the name didn't convert to a populated range then it is probably
-        // just a simple string title.
-        if !self.range.has_data() {
+        // If the name didn't convert to a valid range then it is probably just
+        // a simple string title.
+        if !self.range.has_data() || self.range.validate().is_err() {
             self.name.clone_from(&self.range.range_string);
+            self.range = ChartRange::default();
         }
 
         self

@@ -93,6 +93,10 @@ mod utility_tests {
         for (col_num, col_string) in tests {
             assert_eq!(col_num, utility::column_name_to_number(col_string));
         }
+
+        // Check for overlong column names that would overflow.
+        assert_eq!(u16::MAX - 1, utility::column_name_to_number("CRXQ"));
+        assert_eq!(u16::MAX - 1, utility::column_name_to_number("ZZZZZZZZ"));
     }
 
     #[test]

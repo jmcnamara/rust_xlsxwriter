@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #241]: https://github.com/jmcnamara/rust_xlsxwriter/issues/241
 
+- Fixed [`ChartRange::new_from_string()`] to reject invalid cell references.
+  See [Issue #242].
+
+  [Issue #242]: https://github.com/jmcnamara/rust_xlsxwriter/issues/242
+
 
 ## [0.105.0] - 2026-11-29
 
