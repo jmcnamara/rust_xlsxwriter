@@ -2754,6 +2754,11 @@ impl Chart {
             }
         }
 
+        // Validate the secondary chart in a combined chart.
+        if let Some(combined_chart) = &mut self.combined_chart {
+            combined_chart.validate()?;
+        }
+
         Ok(self)
     }
 

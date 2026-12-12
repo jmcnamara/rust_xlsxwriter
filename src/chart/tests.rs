@@ -79,6 +79,27 @@ mod chart_tests {
             .set_values("Sheet1!$B$1:$B$3");
         let result = chart.validate();
         assert!(matches!(result, Err(XlsxError::ChartError(_))));
+
+        // Check for a combined Scatter chart with empty categories.
+        let mut scatter_chart = Chart::new(ChartType::Scatter);
+        scatter_chart.add_series().set_values("Sheet1!$B$1:$B$3");
+        let mut chart = Chart::new(ChartType::Column);
+        chart.add_series().set_values("Sheet1!$A$1:$A$3");
+        chart.combine(&scatter_chart);
+        let result = chart.validate();
+        assert!(matches!(result, Err(XlsxError::ChartError(_))));
+
+        // Check for a valid combined Scatter chart.
+        let mut scatter_chart = Chart::new(ChartType::Scatter);
+        scatter_chart
+            .add_series()
+            .set_categories("Sheet1!$A$1:$A$3")
+            .set_values("Sheet1!$B$1:$B$3");
+        let mut chart = Chart::new(ChartType::Column);
+        chart.add_series().set_values("Sheet1!$A$1:$A$3");
+        chart.combine(&scatter_chart);
+        let result = chart.validate();
+        assert!(result.is_ok());
     }
 
     #[test]

@@ -70,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #242]: https://github.com/jmcnamara/rust_xlsxwriter/issues/242
 
+- Fixed [`Chart::validate()`] to also validate the secondary chart in a
+  [`Chart::combine()`] chart. See [Issue #243].
+
+  [Issue #243]: https://github.com/jmcnamara/rust_xlsxwriter/issues/243
+
 
 ## [0.105.0] - 2026-11-29
 
