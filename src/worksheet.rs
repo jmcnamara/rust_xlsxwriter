@@ -9878,7 +9878,7 @@ impl Worksheet {
 
         // Check that the sparkline range is 1D.
         if !sparkline.data_range.is_1d() {
-            let range = sparkline.data_range.error_range();
+            let range = sparkline.data_range.formula();
             return Err(XlsxError::SparklineError(format!(
                 "Sparkline data range '{range}' must be a 1D range"
             )));
@@ -10021,7 +10021,7 @@ impl Worksheet {
 
         // Check that the sparkline range is 2D.
         if sparkline.data_range.is_1d() {
-            let range = sparkline.data_range.error_range();
+            let range = sparkline.data_range.formula();
             return Err(XlsxError::SparklineError(format!(
                 "Sparkline data range '{range}' must be a 2D range"
             )));
@@ -10035,7 +10035,7 @@ impl Worksheet {
         let (num_rows, num_cols) = sparkline.data_range.number_of_range_points();
         if num_cells != num_rows && num_cells != num_cols {
             let cell_range = format!("({first_row}, {first_col}, {last_row}, {last_col})");
-            let sparkline_range = sparkline.data_range.error_range();
+            let sparkline_range = sparkline.data_range.formula();
             return Err(XlsxError::SparklineError(format!(
                 "Sparkline group range '{cell_range}' doesn't match dimensions of data range '{sparkline_range}'"
             )));

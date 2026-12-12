@@ -8563,17 +8563,6 @@ impl ChartRange {
         self.formula_abs()
     }
 
-    // Convert the row/col range into a range error string.
-    pub(crate) fn error_range(&self) -> String {
-        utility::chart_error_range(
-            &self.sheet_name,
-            self.first_row,
-            self.first_col,
-            self.last_row,
-            self.last_col,
-        )
-    }
-
     // Unique key to identify/find the range of values to build the cache.
     pub(crate) fn key(&self) -> (String, RowNum, ColNum, RowNum, ColNum) {
         (
@@ -8630,7 +8619,7 @@ impl ChartRange {
 
     // Check that the row/column values in the range are valid.
     pub(crate) fn validate(&self) -> Result<(), XlsxError> {
-        let range = self.error_range();
+        let range = self.formula();
 
         if self.is_formula_string_only {
             return Ok(());
@@ -8641,29 +8630,25 @@ impl ChartRange {
 
         if self.first_row > self.last_row {
             return Err(XlsxError::ChartError(format!(
-                "Range '{range}' has a first row '{}' greater than the last row '{}'",
-                self.first_row, self.last_row
+                "Range '{range}' has a first row greater than the last row"
             )));
         }
 
         if self.first_col > self.last_col {
             return Err(XlsxError::ChartError(format!(
-                "Range '{range}' has a first column '{}' greater than the last column '{}'",
-                self.first_col, self.last_col
+                "Range '{range}' has a first column greater than the last column"
             )));
         }
 
         if self.first_row >= ROW_MAX || self.last_row >= ROW_MAX {
             return Err(XlsxError::ChartError(format!(
-                "Range '{range}' has a row '{}/{}' greater than Excel limit of 1048576",
-                self.first_row, self.last_row
+                "Range '{range}' has a row greater than the Excel limit of 1048576"
             )));
         }
 
         if self.first_col >= COL_MAX || self.last_col >= COL_MAX {
             return Err(XlsxError::ChartError(format!(
-                "Range '{range}' has a column '{}/{}' greater than Excel limit of XFD/16384",
-                self.first_col, self.last_col
+                "Range '{range}' has a column greater than the Excel limit of XFD"
             )));
         }
 

@@ -377,6 +377,34 @@ mod chart_tests {
             assert!(range.validate().is_err(), "{range_string}");
         }
 
+        // Check for the range validation error messages.
+        let range_errors = [
+            (
+                "Sheet1!A1:A1048577",
+                "Range 'Sheet1!A1:A1048577' has a row greater than the Excel limit of 1048576",
+            ),
+            (
+                "Sheet1!A1:XFE1",
+                "Range 'Sheet1!A1:XFE1' has a column greater than the Excel limit of XFD",
+            ),
+            (
+                "Sheet1!A5:A1",
+                "Range 'Sheet1!A5:A1' has a first row greater than the last row",
+            ),
+            (
+                "Sheet1!B1:A1",
+                "Range 'Sheet1!B1:A1' has a first column greater than the last column",
+            ),
+        ];
+
+        for (range_string, expected) in range_errors {
+            let range = ChartRange::new_from_string(range_string);
+            let Err(XlsxError::ChartError(message)) = range.validate() else {
+                panic!("Expected a ChartError for {range_string}");
+            };
+            assert_eq!(expected, message);
+        }
+
         // Check for cell references at Excel's limits.
         let range = ChartRange::new_from_string("Sheet1!XFD1048576");
         assert_eq!("Sheet1!$XFD$1048576", range.formula_string());
