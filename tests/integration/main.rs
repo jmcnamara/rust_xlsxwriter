@@ -621,6 +621,8 @@ mod dynamic_array01;
 mod dynamic_array02;
 mod dynamic_array03;
 mod dynamic_array04;
+mod dynamic_array05;
+mod dynamic_array06;
 mod embed_image01;
 mod embed_image02;
 mod embed_image03;

@@ -224,22 +224,29 @@ use std::{collections::HashMap, sync::OnceLock};
 /// - `CHOOSEROWS`
 /// - `DROP`
 /// - `EXPAND`
+/// - `GROUPBY`
 /// - `FILTER`
 /// - `HSTACK`
+/// - `IMPORTCSV`
+/// - `IMPORTTEXT`
 /// - `LAMBDA`
 /// - `MAKEARRAY`
 /// - `MAP`
+/// - `PIVOTBY`
 /// - `RANDARRAY`
 /// - `REDUCE`
+/// - `REGEXEXTRACT`
 /// - `SCAN`
 /// - `SEQUENCE`
 /// - `SORT`
 /// - `SORTBY`
+/// - `STOCKHISTORY`
 /// - `SWITCH`
 /// - `TAKE`
 /// - `TEXTSPLIT`
 /// - `TOCOL`
 /// - `TOROW`
+/// - `TRIMRANGE`
 /// - `UNIQUE`
 /// - `VSTACK`
 /// - `WRAPCOLS`
@@ -490,6 +497,17 @@ use std::{collections::HashMap, sync::OnceLock};
 /// The `LET()` function is often used in conjunction with `LAMBDA()` to assign
 /// names to calculation results.
 ///
+/// Functions such as `GROUPBY()`, `PIVOTBY()` and `BYROW()` can also take the
+/// name of a function like `SUM` as an argument. In this case the function
+/// name must have a `_xleta.` prefix, for compatibility with how the formulas
+/// are stored in Excel:
+///
+/// ```text
+/// =GROUPBY(A1:A10, B1:B10, _xleta.SUM)
+/// ```
+///
+/// As with `_xlpm.`, the prefix won't show up in the formula in Excel.
+///
 ///
 /// # Formulas added in Excel 2010 and later
 ///
@@ -506,11 +524,15 @@ use std::{collections::HashMap, sync::OnceLock};
 /// required you can manually prefix any required function with the `_xlfn.`
 /// prefix.
 ///
-/// For completeness the following is a list of future functions taken from [MS
-/// XLSX extensions documentation on future functions].
+/// For completeness the following is a list of future functions based on the
+/// [MS XLSX extensions documentation on future functions] and the more recent
+/// [MS XLSX formulas grammar], plus newer functions verified against files
+/// created by Excel.
 ///
 /// [MS XLSX extensions documentation on future functions]:
-///     http://msdn.microsoft.com/en-us/library/dd907480%28v=office.12%29.aspx
+///     https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/5d1b6d44-6fc1-4ecd-8fef-0b27406cc2bf
+/// [MS XLSX formulas grammar]:
+///     https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/3d025add-118d-4413-9856-ab65712ec1b0
 ///
 /// Note, the Python in Excel functions aren't simple functions and aren't
 /// supported.
@@ -552,7 +574,9 @@ use std::{collections::HashMap, sync::OnceLock};
 /// | `_xlfn.CSC`                      |
 /// | `_xlfn.DAYS`                     |
 /// | `_xlfn.DECIMAL`                  |
+/// | `_xlfn.DETECTLANGUAGE`           |
 /// | `ECMA.CEILING`                   |
+/// | `_xlfn.ENCODEURL`                |
 /// | `_xlfn.ERF.PRECISE`              |
 /// | `_xlfn.ERFC.PRECISE`             |
 /// | `_xlfn.EXPON.DIST`               |
@@ -608,6 +632,7 @@ use std::{collections::HashMap, sync::OnceLock};
 /// | `_xlfn.NORM.S.INV`               |
 /// | `_xlfn.NUMBERVALUE`              |
 /// | `_xlfn.PDURATION`                |
+/// | `_xlfn.PERCENTOF`                |
 /// | `_xlfn.PERCENTILE.EXC`           |
 /// | `_xlfn.PERCENTILE.INC`           |
 /// | `_xlfn.PERCENTRANK.EXC`          |
@@ -624,6 +649,8 @@ use std::{collections::HashMap, sync::OnceLock};
 /// | `_xlfn.QUERYSTRING`              |
 /// | `_xlfn.RANK.AVG`                 |
 /// | `_xlfn.RANK.EQ`                  |
+/// | `_xlfn.REGEXREPLACE`             |
+/// | `_xlfn.REGEXTEST`                |
 /// | `_xlfn.RRI`                      |
 /// | `_xlfn.SECH`                     |
 /// | `_xlfn.SEC`                      |
@@ -641,6 +668,7 @@ use std::{collections::HashMap, sync::OnceLock};
 /// | `_xlfn.TEXTAFTER`                |
 /// | `_xlfn.TEXTBEFORE`               |
 /// | `_xlfn.TEXTJOIN`                 |
+/// | `_xlfn.TRANSLATE`                |
 /// | `_xlfn.UNICHAR`                  |
 /// | `_xlfn.UNICODE`                  |
 /// | `_xlfn.VALUETOTEXT`              |
@@ -665,24 +693,31 @@ use std::{collections::HashMap, sync::OnceLock};
 /// | `_xlfn.CHOOSEROWS`               |
 /// | `_xlfn.DROP`                     |
 /// | `_xlfn.EXPAND`                   |
+/// | `_xlfn.GROUPBY`                  |
 /// | `_xlfn._xlws.FILTER`             |
 /// | `_xlfn.HSTACK`                   |
+/// | `_xlfn.IMPORTCSV`                |
+/// | `_xlfn.IMPORTTEXT`               |
 /// | `_xlfn.LAMBDA`                   |
 /// | `_xlfn.MAKEARRAY`                |
 /// | `_xlfn.MAP`                      |
+/// | `_xlfn.PIVOTBY`                  |
 /// | `_xlfn._xlws.PY`                 |
 /// | `_xlfn.RANDARRAY`                |
 /// | `_xlfn.REDUCE`                   |
+/// | `_xlfn.REGEXEXTRACT`             |
 /// | `_xlfn.SCAN`                     |
 /// | `_xlfn.SINGLE`                   |
 /// | `_xlfn.SEQUENCE`                 |
 /// | `_xlfn._xlws.SORT`               |
 /// | `_xlfn.SORTBY`                   |
+/// | `_xlfn.STOCKHISTORY`             |
 /// | `_xlfn.SWITCH`                   |
 /// | `_xlfn.TAKE`                     |
 /// | `_xlfn.TEXTSPLIT`                |
 /// | `_xlfn.TOCOL`                    |
 /// | `_xlfn.TOROW`                    |
+/// | `_xlfn.TRIMRANGE`                |
 /// | `_xlfn.UNIQUE`                   |
 /// | `_xlfn.VSTACK`                   |
 /// | `_xlfn.WRAPCOLS`                 |
@@ -1058,6 +1093,8 @@ impl Formula {
                     ("CSC", 0),
                     ("DAYS", 0),
                     ("DECIMAL", 0),
+                    ("DETECTLANGUAGE", 0),
+                    ("ENCODEURL", 0),
                     ("ERF.PRECISE", 0),
                     ("ERFC.PRECISE", 0),
                     ("EXPON.DIST", 0),
@@ -1111,6 +1148,7 @@ impl Formula {
                     ("NORM.S.INV", 0),
                     ("NUMBERVALUE", 0),
                     ("PDURATION", 0),
+                    ("PERCENTOF", 0),
                     ("PERCENTILE.EXC", 0),
                     ("PERCENTILE.INC", 0),
                     ("PERCENTRANK.EXC", 0),
@@ -1127,6 +1165,8 @@ impl Formula {
                     ("QUERYSTRING", 0),
                     ("RANK.AVG", 0),
                     ("RANK.EQ", 0),
+                    ("REGEXREPLACE", 0),
+                    ("REGEXTEST", 0),
                     ("RRI", 0),
                     ("SECH", 0),
                     ("SEC", 0),
@@ -1144,6 +1184,7 @@ impl Formula {
                     ("TEXTAFTER", 0),
                     ("TEXTBEFORE", 0),
                     ("TEXTJOIN", 0),
+                    ("TRANSLATE", 0),
                     ("UNICHAR", 0),
                     ("UNICODE", 0),
                     ("VALUETOTEXT", 0),
@@ -1162,21 +1203,28 @@ impl Formula {
                     ("CHOOSEROWS", 1),
                     ("DROP", 1),
                     ("EXPAND", 1),
+                    ("GROUPBY", 1),
                     ("HSTACK", 1),
+                    ("IMPORTCSV", 1),
+                    ("IMPORTTEXT", 1),
                     ("LAMBDA", 1),
                     ("MAKEARRAY", 1),
                     ("MAP", 1),
+                    ("PIVOTBY", 1),
                     ("RANDARRAY", 1),
                     ("REDUCE", 1),
+                    ("REGEXEXTRACT", 1),
                     ("SCAN", 1),
                     ("SEQUENCE", 1),
                     ("SINGLE", 1),
                     ("SORTBY", 1),
+                    ("STOCKHISTORY", 1),
                     ("SWITCH", 1),
                     ("TAKE", 1),
                     ("TEXTSPLIT", 1),
                     ("TOCOL", 1),
                     ("TOROW", 1),
+                    ("TRIMRANGE", 1),
                     ("UNIQUE", 1),
                     ("VSTACK", 1),
                     ("WRAPCOLS", 1),

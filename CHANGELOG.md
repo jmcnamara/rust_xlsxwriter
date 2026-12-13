@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.106.0] - Unreleased
 
+### Added
+
+- Added support for newer Excel future and dynamic functions such as
+  `REGEXTEST()`, `REGEXEXTRACT()`, `GROUPBY()` and `TRIMRANGE()`.
+
 ### Fixed
 
 - Fixed [`Worksheet::group_rows_collapsed()`] and
@@ -74,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [`Chart::combine()`] chart. See [Issue #243].
 
   [Issue #243]: https://github.com/jmcnamara/rust_xlsxwriter/issues/243
+
 
 
 ## [0.105.0] - 2026-11-29

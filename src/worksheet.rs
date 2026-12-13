@@ -16891,6 +16891,21 @@ impl Worksheet {
         self.format_xf_index(&combined_format)
     }
 
+    /// Enable the Excel 2010 `x14ac` worksheet extensions.
+    ///
+    /// Add `x14ac:dyDescent` attributes to the worksheet for increased fidelity
+    /// with the Excel 2010+ worksheet format. This isn't generally required by
+    /// end users.
+    ///
+    /// # Parameters
+    ///
+    /// `enable` - Turn the property on/off. It is off by default.
+    ///
+    pub fn use_x14_extensions(&mut self, enable: bool) -> &mut Worksheet {
+        self.use_x14_extensions = enable;
+        self
+    }
+
     /// Get the local instance DXF id for a format.
     ///
     /// Get the local instance DXF id for a format. These indexes will be
@@ -18562,7 +18577,7 @@ impl Worksheet {
         }
 
         // Write the extLst element.
-        if self.use_x14_extensions {
+        if self.has_x14_conditional_formats || self.has_sparklines {
             self.write_extensions();
         }
 
@@ -20392,7 +20407,7 @@ impl Worksheet {
 
         write!(
             writer,
-            r#"<c r="{col_name}{row}"{style}{cm}{result_type}><f t="array" ref="{range}">{formula}</f><v>{result}</v></c>"#
+            r#"<c r="{col_name}{row}"{style}{result_type}{cm}><f t="array" ref="{range}">{formula}</f><v>{result}</v></c>"#
         )
         .expect(XML_WRITE_ERROR);
     }

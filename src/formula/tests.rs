@@ -93,6 +93,25 @@ mod formula_tests {
             ("VSTACK(E1:G2)", "_xlfn.VSTACK(E1:G2)"),
             ("WRAPCOLS(E1:F1,2)", "_xlfn.WRAPCOLS(E1:F1,2)"),
             ("WRAPROWS(E1:F1,2)", "_xlfn.WRAPROWS(E1:F1,2)"),
+            ("TRIMRANGE(E1:G10)", "_xlfn.TRIMRANGE(E1:G10)"),
+            ("IMPORTCSV(\"a.csv\")", "_xlfn.IMPORTCSV(\"a.csv\")"),
+            ("IMPORTTEXT(\"a.txt\")", "_xlfn.IMPORTTEXT(\"a.txt\")"),
+            (
+                "STOCKHISTORY(\"MSFT\",E1)",
+                "_xlfn.STOCKHISTORY(\"MSFT\",E1)",
+            ),
+            (
+                "REGEXEXTRACT(E1,\"[0-9]+\")",
+                "_xlfn.REGEXEXTRACT(E1,\"[0-9]+\")",
+            ),
+            (
+                "GROUPBY(E1:E2,F1:F2,_xleta.SUM)",
+                "_xlfn.GROUPBY(E1:E2,F1:F2,_xleta.SUM)",
+            ),
+            (
+                "PIVOTBY(E1:E2,F1:F2,G1:G2,_xleta.SUM)",
+                "_xlfn.PIVOTBY(E1:E2,F1:F2,G1:G2,_xleta.SUM)",
+            ),
             (
                 "XLOOKUP(M34,I35:I42,J35:K42)",
                 "_xlfn.XLOOKUP(M34,I35:I42,J35:K42)",
@@ -182,6 +201,10 @@ mod formula_tests {
             ("WORKDAY.INTL()", "WORKDAY.INTL()"),
             ("ISOMITTED()", "_xlfn.ISOMITTED()"),
             ("TEXTAFTER()", "_xlfn.TEXTAFTER()"),
+            ("PERCENTOF()", "_xlfn.PERCENTOF()"),
+            ("REGEXTEST()", "_xlfn.REGEXTEST()"),
+            ("TRANSLATE()", "_xlfn.TRANSLATE()"),
+            ("ENCODEURL()", "_xlfn.ENCODEURL()"),
             ("BINOM.DIST()", "_xlfn.BINOM.DIST()"),
             ("CHISQ.DIST()", "_xlfn.CHISQ.DIST()"),
             ("CHISQ.TEST()", "_xlfn.CHISQ.TEST()"),
@@ -214,12 +237,14 @@ mod formula_tests {
             ("QUARTILE.EXC()", "_xlfn.QUARTILE.EXC()"),
             ("QUARTILE.INC()", "_xlfn.QUARTILE.INC()"),
             ("WEIBULL.DIST()", "_xlfn.WEIBULL.DIST()"),
+            ("REGEXREPLACE()", "_xlfn.REGEXREPLACE()"),
             ("CHISQ.DIST.RT()", "_xlfn.CHISQ.DIST.RT()"),
             ("FLOOR.PRECISE()", "_xlfn.FLOOR.PRECISE()"),
             ("NEGBINOM.DIST()", "_xlfn.NEGBINOM.DIST()"),
             ("NETWORKDAYS.INTL()", "NETWORKDAYS.INTL()"),
             ("PERCENTILE.EXC()", "_xlfn.PERCENTILE.EXC()"),
             ("PERCENTILE.INC()", "_xlfn.PERCENTILE.INC()"),
+            ("DETECTLANGUAGE()", "_xlfn.DETECTLANGUAGE()"),
             ("CEILING.PRECISE()", "_xlfn.CEILING.PRECISE()"),
             ("CONFIDENCE.NORM()", "_xlfn.CONFIDENCE.NORM()"),
             ("FORECAST.LINEAR()", "_xlfn.FORECAST.LINEAR()"),
@@ -280,6 +305,16 @@ fn test_parse_function_escapes() {
             true,
         ),
         ("FILTER(A1:A10,1)", "_xlfn._xlws.FILTER(A1:A10,1)", true),
+        (
+            r#"REGEXEXTRACT(A1,"[0-9]+")"#,
+            r#"_xlfn.REGEXEXTRACT(A1,"[0-9]+")"#,
+            true,
+        ),
+        (
+            r#"REGEXTEST(A1,"[0-9]+")"#,
+            r#"_xlfn.REGEXTEST(A1,"[0-9]+")"#,
+            false,
+        ),
     ];
 
     for &(input_string, expected_formula, expected_dynamic) in &formula_strings {
