@@ -6999,7 +6999,7 @@ Custom UI XML file.
 
 The custom tab contains built-in Excel commands and a button that runs a macro
 from a VBA project file. See [Working with Custom UI
-elements/Ribbons](../custom_ui/custom_ui.md) for more details.
+elements/Ribbons](../custom_ui/index.html) for more details.
 
 **Image of the output file:**
 

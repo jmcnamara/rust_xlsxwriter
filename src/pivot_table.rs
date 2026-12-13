@@ -102,7 +102,7 @@ use crate::{ColNum, Format, RowNum, XlsxError};
 /// [Overview of PivotTables and PivotCharts].
 ///
 /// [Overview of PivotTables and PivotCharts]:
-///     https://support.microsoft.com/en-us/office/overview-of-pivottables-and-pivotcharts-527c8fa3-02c0-445a-a2db-7794676bce96
+///     https://support.microsoft.com/en-us/excel/overview-of-pivottables-and-pivotcharts
 ///
 /// # Limitations
 ///
