@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added support for newer Excel future and dynamic functions such as
   `REGEXTEST()`, `REGEXEXTRACT()`, `GROUPBY()` and `TRIMRANGE()`.
 
+- Added support for Excel trim range references such as `A1:.A10`.
+
 ### Fixed
 
 - Fixed [`Worksheet::group_rows_collapsed()`] and

@@ -272,6 +272,67 @@ mod formula_tests {
 }
 
 #[test]
+fn test_trim_range_escapes() {
+    use crate::Formula;
+
+    let formula_strings = vec![
+        ("A1.:.A10", "_xlfn._TRO_ALL(A1:A10)"),
+        ("A1.:A10", "_xlfn._TRO_LEADING(A1:A10)"),
+        ("=A1:.A10", "_xlfn._TRO_TRAILING(A1:A10)"),
+        // Absolute and mixed references.
+        ("$A$1.:.$A$10", "_xlfn._TRO_ALL($A$1:$A$10)"),
+        ("$A1:.A$10", "_xlfn._TRO_TRAILING($A1:A$10)"),
+        ("$A$1.:$A$10", "_xlfn._TRO_LEADING($A$1:$A$10)"),
+        ("$A$1:.$A$10", "_xlfn._TRO_TRAILING($A$1:$A$10)"),
+        // Column and row ranges.
+        ("1.:.5", "_xlfn._TRO_ALL(1:5)"),
+        ("A:.A", "_xlfn._TRO_TRAILING(A:A)"),
+        ("$A.:$C", "_xlfn._TRO_LEADING($A:$C)"),
+        // Sheet references.
+        ("'It''s'!A1.:.A10", "_xlfn._TRO_ALL('It''s'!A1:A10)"),
+        ("Sheet2!A1:.A10", "_xlfn._TRO_TRAILING(Sheet2!A1:A10)"),
+        (
+            "'My Sheet'!A1.:B10",
+            "_xlfn._TRO_LEADING('My Sheet'!A1:B10)",
+        ),
+        (
+            "'Sheet 😀'!A1:.A10",
+            "_xlfn._TRO_TRAILING('Sheet 😀'!A1:A10)",
+        ),
+        // Trim ranges in expressions and functions.
+        ("A1:.A10+1", "_xlfn._TRO_TRAILING(A1:A10)+1"),
+        (
+            "SUM(A1:.A10,B1.:B10)",
+            "SUM(_xlfn._TRO_TRAILING(A1:A10),_xlfn._TRO_LEADING(B1:B10))",
+        ),
+        (
+            "XLOOKUP(A1,B1:.B10,C1:C10)",
+            "_xlfn.XLOOKUP(A1,_xlfn._TRO_TRAILING(B1:B10),C1:C10)",
+        ),
+        (
+            "_xlfn.XLOOKUP(A1,B1:.B10,C1:C10)",
+            "_xlfn.XLOOKUP(A1,_xlfn._TRO_TRAILING(B1:B10),C1:C10)",
+        ),
+        (
+            "STDEV.S(A1:.A10)",
+            "_xlfn.STDEV.S(_xlfn._TRO_TRAILING(A1:A10))",
+        ),
+        // Formulas that aren't trim ranges.
+        ("SUM(A1:A10)", "SUM(A1:A10)"),
+        ("STDEV.S(A1:A10)*1.5", "_xlfn.STDEV.S(A1:A10)*1.5"),
+        ("_xlfn._TRO_ALL(A1:A10)", "_xlfn._TRO_ALL(A1:A10)"),
+        (r#"CONCAT("A1:.A10",A1)"#, r#"_xlfn.CONCAT("A1:.A10",A1)"#),
+        ("ABCD1:.A10", "ABCD1:.A10"),
+        ("A1:.A10(", "A1:.A10("),
+    ];
+
+    for &(input_string, expected_formula) in &formula_strings {
+        let formula = Formula::new(input_string);
+        assert_eq!(formula.formula_string, expected_formula);
+    }
+}
+
+#[test]
 fn test_parse_function_escapes() {
     use crate::Formula;
     // Slightly more rigorous tests of function edge case.
@@ -305,6 +366,18 @@ fn test_parse_function_escapes() {
             true,
         ),
         ("FILTER(A1:A10,1)", "_xlfn._xlws.FILTER(A1:A10,1)", true),
+        ("=A1:.A10", "_xlfn._TRO_TRAILING(A1:A10)", true),
+        ("=A1:A10", "A1:A10", false),
+        (
+            "=SUM($A$1.:.$A$10)",
+            "SUM(_xlfn._TRO_ALL($A$1:$A$10))",
+            true,
+        ),
+        (
+            r#"=CONCAT("A1:.A10",A1)"#,
+            r#"_xlfn.CONCAT("A1:.A10",A1)"#,
+            false,
+        ),
         (
             r#"REGEXEXTRACT(A1,"[0-9]+")"#,
             r#"_xlfn.REGEXEXTRACT(A1,"[0-9]+")"#,

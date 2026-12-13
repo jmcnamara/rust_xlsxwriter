@@ -413,6 +413,31 @@ use std::{collections::HashMap, sync::OnceLock};
 ///     worksheet.write_dynamic_formula(1, 9, "=COUNTA(ANCHORARRAY(F2))")?;
 /// ```
 ///
+/// ## The Trim Range Operators
+///
+/// Excel 365 has trim range operators that remove leading and/or trailing
+/// blank cells from a range, like the [`TRIMRANGE()` function]:
+///
+/// - `A1:.A10` - Trim trailing blank cells.
+/// - `A1.:A10` - Trim leading blank cells.
+/// - `A1.:.A10` - Trim leading and trailing blank cells.
+///
+/// [`TRIMRANGE()` function]:
+///     https://support.microsoft.com/en-us/excel/functions/trimrange-function
+///
+/// Excel doesn't store the formula like this. Instead it converts the
+/// operators to hidden functions such as `_xlfn._TRO_TRAILING(A1:A10)`.
+/// `rust_xlsxwriter` does this conversion automatically, so you can use the
+/// operators in formulas as you would in Excel:
+///
+/// ```text
+///     worksheet.write_formula(0, 2, "=A1:.A10")?;
+///     worksheet.write_formula(0, 3, "=SUM($A$1.:.$A$10)")?;
+/// ```
+///
+/// The range references must be in upper case. Formulas that contain a trim
+/// range are written as dynamic array formulas.
+///
 /// ## The Excel 365 `LAMBDA()` function
 ///
 /// Recent versions of Excel 365 have introduced a powerful new function/feature
@@ -800,13 +825,19 @@ impl Formula {
         // We need to escape future functions in a formula string. If the user
         // has already done this we simply copy the string. In both cases we
         // need to determine if it contains dynamic functions.
-        let (formula_string, has_dynamic_function) = if formula.contains("_xlfn.") {
+        let (mut formula_string, mut has_dynamic_function) = if formula.contains("_xlfn.") {
             // Already escaped.
             Self::copy_escaped_formula(formula)
         } else {
             // Needs escaping.
             Self::escape_formula(formula)
         };
+
+        // Convert trim range references like A1:.A10 to the Excel stored form.
+        if let Some(escaped_formula) = Self::escape_trim_ranges(&formula_string) {
+            formula_string = escaped_formula;
+            has_dynamic_function = true;
+        }
 
         Formula {
             formula_string,
@@ -995,6 +1026,195 @@ impl Formula {
         }
 
         (formula.to_string(), has_dynamic_function)
+    }
+
+    // Convert Excel trim range references like A1:.A10, A1.:A10 and A1.:.A10
+    // to the stored form like _xlfn._TRO_TRAILING(A1:A10). Returns None if the
+    // formula doesn't contain a trim range.
+    fn escape_trim_ranges(formula: &str) -> Option<String> {
+        if !formula.contains(".:") && !formula.contains(":.") {
+            return None;
+        }
+
+        let bytes = formula.as_bytes();
+        let mut in_string_literal = false;
+        let mut has_trim_range = false;
+        let mut copy_position = 0;
+        let mut position = 0;
+        let mut escaped_formula = String::with_capacity(formula.len() + 32);
+
+        while position < bytes.len() {
+            // Match the start/end of string literals to avoid escaping ranges
+            // in strings.
+            if bytes[position] == b'"' {
+                in_string_literal = !in_string_literal;
+            }
+
+            // A range can't start in the middle of a token or a reference.
+            let is_range_start = position == 0 || {
+                let previous = bytes[position - 1];
+                !Self::is_word_byte(previous) && previous != b'.' && previous != b'$'
+            };
+
+            if !in_string_literal && is_range_start {
+                if let Some((trim_range, length)) = Self::match_trim_range(&formula[position..]) {
+                    escaped_formula.push_str(&formula[copy_position..position]);
+                    escaped_formula.push_str(&trim_range);
+                    position += length;
+                    copy_position = position;
+                    has_trim_range = true;
+                    continue;
+                }
+            }
+
+            position += 1;
+        }
+
+        if !has_trim_range {
+            return None;
+        }
+
+        escaped_formula.push_str(&formula[copy_position..]);
+        Some(escaped_formula)
+    }
+
+    // Match a trim range like 'Sheet 1'!A1:.A10 at the start of a formula
+    // string. Returns the escaped range and the length of the match.
+    fn match_trim_range(formula: &str) -> Option<(String, usize)> {
+        let bytes = formula.as_bytes();
+
+        let sheet_end = Self::match_sheet_name(bytes);
+        let first_end = Self::match_range_ref(bytes, sheet_end)?;
+        let mut position = first_end;
+
+        // Match the trim range operators ".:", ":." and ".:.".
+        let leading = bytes.get(position) == Some(&b'.');
+        if leading {
+            position += 1;
+        }
+
+        if bytes.get(position) != Some(&b':') {
+            return None;
+        }
+        position += 1;
+
+        let trailing = bytes.get(position) == Some(&b'.');
+        if trailing {
+            position += 1;
+        }
+
+        let function = match (leading, trailing) {
+            (true, true) => "_TRO_ALL",
+            (true, false) => "_TRO_LEADING",
+            (false, true) => "_TRO_TRAILING",
+            (false, false) => return None,
+        };
+
+        let last_start = position;
+        let last_end = Self::match_range_ref(bytes, last_start)?;
+
+        // The range can't be followed by a token, a decimal or a function.
+        if let Some(&next) = bytes.get(last_end) {
+            if Self::is_word_byte(next) || next == b'.' || next == b'(' {
+                return None;
+            }
+        }
+
+        let trim_range = format!(
+            "_xlfn.{function}({}:{})",
+            &formula[..first_end],
+            &formula[last_start..last_end]
+        );
+
+        Some((trim_range, last_end))
+    }
+
+    // Match an optional sheet name like Sheet1! or 'Sheet 1'! at the start of
+    // a range. Returns the end position of the match or 0 if there is no match.
+    fn match_sheet_name(bytes: &[u8]) -> usize {
+        if bytes.first() == Some(&b'\'') {
+            // Match a quoted sheet name where a quote is escaped as ''.
+            let mut position = 1;
+            while position < bytes.len() {
+                if bytes[position] == b'\'' {
+                    if bytes.get(position + 1) == Some(&b'\'') {
+                        position += 2;
+                        continue;
+                    }
+
+                    if position > 1 && bytes.get(position + 1) == Some(&b'!') {
+                        return position + 2;
+                    }
+
+                    return 0;
+                }
+                position += 1;
+            }
+
+            return 0;
+        }
+
+        let end = bytes
+            .iter()
+            .position(|&byte| !Self::is_word_byte(byte) && byte != b'.')
+            .unwrap_or(bytes.len());
+
+        if end > 0 && bytes.get(end) == Some(&b'!') {
+            end + 1
+        } else {
+            0
+        }
+    }
+
+    // Match a cell, column or row reference like A1, $A$1, A or 1, starting at
+    // `start`. Returns the end position of the match.
+    fn match_range_ref(bytes: &[u8], start: usize) -> Option<usize> {
+        let count = |position: usize, is_match: fn(&u8) -> bool| {
+            bytes.get(position..).map_or(0, |rest| {
+                rest.iter().take_while(|byte| is_match(byte)).count()
+            })
+        };
+
+        let mut position = start;
+        if bytes.get(position) == Some(&b'$') {
+            position += 1;
+        }
+
+        let letters = count(position, u8::is_ascii_uppercase);
+        if letters > 3 {
+            return None;
+        }
+
+        if letters > 0 {
+            // Match a cell or column reference.
+            position += letters;
+            let column_end = position;
+
+            if bytes.get(position) == Some(&b'$') {
+                position += 1;
+            }
+
+            let digits = count(position, u8::is_ascii_digit);
+            if digits > 0 {
+                Some(position + digits)
+            } else {
+                Some(column_end)
+            }
+        } else {
+            // Match a row reference.
+            let digits = count(position, u8::is_ascii_digit);
+            if digits > 0 {
+                Some(position + digits)
+            } else {
+                None
+            }
+        }
+    }
+
+    // Check for a "word" character in a sheet name or token. Non-ASCII UTF-8
+    // bytes are treated as word characters.
+    fn is_word_byte(byte: u8) -> bool {
+        byte.is_ascii_alphanumeric() || byte == b'_' || !byte.is_ascii()
     }
 
     /// Escape table functions in the formula.
