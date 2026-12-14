@@ -24,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [`Worksheet::group_columns_collapsed()`] to only set the collapsed property
   on the summary row or column, like Excel. See [Issue #244].
 
+- Fixed [`Chart::push_series()`] to keep the marker and line set on the series
+  instead of replacing them with the chart type defaults. See [Issue #247].
+
+  [Issue #247]: https://github.com/jmcnamara/rust_xlsxwriter/issues/247
+
 
 ## [0.106.0] - Unreleased
 

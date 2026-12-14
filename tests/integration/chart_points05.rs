@@ -7,11 +7,12 @@
 
 use crate::common;
 use rust_xlsxwriter::{
-    Chart, ChartFormat, ChartMarker, ChartPoint, ChartSolidFill, ChartType, Workbook, XlsxError,
+    Chart, ChartFormat, ChartMarker, ChartPoint, ChartSeries, ChartSolidFill, ChartType, Workbook,
+    XlsxError,
 };
 
 // Create a rust_xlsxwriter file to compare against an Excel file.
-fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
+fn create_new_xlsx_file_1(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 
     let worksheet = workbook.add_worksheet();
@@ -49,11 +50,69 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
+// Create a rust_xlsxwriter file to compare against an Excel file. Same as the
+// first test except that the series are added with push_series().
+fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
+    let mut workbook = Workbook::new();
+
+    let worksheet = workbook.add_worksheet();
+
+    // Add some test data for the chart(s).
+    let data = [[1, 2, 3], [2, 4, 6], [3, 6, 9], [4, 8, 12], [5, 10, 15]];
+    for (row_num, row_data) in data.iter().enumerate() {
+        for (col_num, col_data) in row_data.iter().enumerate() {
+            worksheet.write_number(row_num as u32, col_num as u16, *col_data)?;
+        }
+    }
+
+    let points = vec![ChartPoint::new()
+        .set_format(ChartFormat::new().set_solid_fill(ChartSolidFill::new().set_color("#FF0000")))];
+
+    let mut chart = Chart::new(ChartType::Line);
+    chart.set_axis_ids(45471616, 46804992);
+
+    // Check for the series markers when the series are added with
+    // push_series().
+    let mut series = ChartSeries::new();
+    series
+        .set_categories(("Sheet1", 0, 0, 4, 0))
+        .set_values(("Sheet1", 0, 1, 4, 1))
+        .set_marker(ChartMarker::new().set_automatic())
+        .set_points(&points);
+    chart.push_series(&series);
+
+    let mut series = ChartSeries::new();
+    series
+        .set_categories(("Sheet1", 0, 0, 4, 0))
+        .set_values(("Sheet1", 0, 2, 4, 2))
+        .set_marker(ChartMarker::new().set_automatic());
+    chart.push_series(&series);
+
+    worksheet.insert_chart(8, 4, &chart)?;
+
+    workbook.save(filename)?;
+
+    Ok(())
+}
+
 #[test]
-fn test_chart_points05() {
+fn test_chart_points05_1() {
     let test_runner = common::TestRunner::new()
         .set_name("chart_points05")
-        .set_function(create_new_xlsx_file)
+        .set_function(create_new_xlsx_file_1)
+        .unique("1")
+        .initialize();
+
+    test_runner.assert_eq();
+    test_runner.cleanup();
+}
+
+#[test]
+fn test_chart_points05_2() {
+    let test_runner = common::TestRunner::new()
+        .set_name("chart_points05")
+        .set_function(create_new_xlsx_file_2)
+        .unique("2")
         .initialize();
 
     test_runner.assert_eq();

@@ -1173,26 +1173,7 @@ impl Chart {
     /// <img src="https://rustxlsxwriter.github.io/images/chart_simple.png">
     ///
     pub fn add_series(&mut self) -> &mut ChartSeries {
-        let mut series = ChartSeries::new();
-
-        // The default Scatter chart has a hidden line with a standard width.
-        if self.chart_type == ChartType::Scatter {
-            series.set_format(
-                ChartFormat::new().set_line(ChartLine::new().set_width(2.25).set_hidden(true)),
-            );
-        }
-
-        // Turn off markers for chart types that can have markers but don't have
-        // them by default.
-        if self.chart_type == ChartType::ScatterStraight
-            || self.chart_type == ChartType::ScatterSmooth
-            || self.chart_group_type == ChartType::Line
-            || self.chart_type == ChartType::Radar
-        {
-            series.marker = Some(ChartMarker::new().set_none().clone());
-        }
-
-        self.series.push(series);
+        self.series.push(ChartSeries::new());
 
         self.series.last_mut().unwrap()
     }
@@ -1257,26 +1238,7 @@ impl Chart {
     /// <img src="https://rustxlsxwriter.github.io/images/chart_simple.png">
     ///
     pub fn push_series(&mut self, series: &ChartSeries) -> &mut Chart {
-        let mut series = series.clone();
-
-        // The default Scatter chart has a hidden line with a standard width.
-        if self.chart_type == ChartType::Scatter {
-            series.set_format(
-                ChartFormat::new().set_line(ChartLine::new().set_width(2.25).set_hidden(true)),
-            );
-        }
-
-        // Turn off markers for chart types that can have markers but don't have
-        // them by default.
-        if self.chart_type == ChartType::ScatterStraight
-            || self.chart_type == ChartType::ScatterSmooth
-            || self.chart_group_type == ChartType::Line
-            || self.chart_type == ChartType::Radar
-        {
-            series.marker = Some(ChartMarker::new().set_none().clone());
-        }
-
-        self.series.push(series);
+        self.series.push(series.clone());
 
         self
     }
@@ -3784,8 +3746,24 @@ impl Chart {
         series_copy
     }
 
+    // Get the default series marker for chart types that can have markers but
+    // don't have them by default. It is used if the user hasn't set a marker.
+    fn default_series_marker(&self) -> Option<ChartMarker> {
+        if self.chart_type == ChartType::ScatterStraight
+            || self.chart_type == ChartType::ScatterSmooth
+            || self.chart_group_type == ChartType::Line
+            || self.chart_type == ChartType::Radar
+        {
+            Some(ChartMarker::new().set_none().clone())
+        } else {
+            None
+        }
+    }
+
     // Write the <c:ser> element.
     fn write_series(&mut self, series: &Vec<ChartSeries>) {
+        let default_marker = self.default_series_marker();
+
         for series in series {
             let max_points = series.value_range.number_of_points();
 
@@ -3812,7 +3790,7 @@ impl Chart {
             // Write the c:spPr element.
             self.write_sp_pr(&series.format);
 
-            if let Some(marker) = &series.marker {
+            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref()) {
                 if !marker.automatic {
                     // Write the c:marker element.
                     self.write_marker(marker);
@@ -3890,6 +3868,8 @@ impl Chart {
 
     // Write the <c:ser> element for scatter charts.
     fn write_scatter_series(&mut self, series: &mut Vec<ChartSeries>) {
+        let default_marker = self.default_series_marker();
+
         for series in series {
             let max_points = series.value_range.number_of_points();
 
@@ -3903,23 +3883,26 @@ impl Chart {
 
             self.write_series_title(&series.title);
 
-            if let Some(marker) = &series.marker {
-                if !marker.automatic {
-                    // Write the c:marker element.
-                    self.write_marker(marker);
-                }
-            }
-
-            // Add default scatter line formatting to the series data unless it
-            // has already been specified by the user.
-            if self.chart_type == ChartType::Scatter && series.format.line.is_none() {
+            // The default Scatter chart has a hidden line with a standard
+            // width, unless the line has already been specified by the user.
+            if self.chart_type == ChartType::Scatter
+                && series.format.line.is_none()
+                && !series.format.no_line
+            {
                 let mut line = ChartLine::new();
-                line.set_width(2.25);
+                line.set_width(2.25).set_hidden(true);
                 series.format.line = Some(line);
             }
 
             // Write the c:spPr formatting element.
             self.write_sp_pr(&series.format);
+
+            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref()) {
+                if !marker.automatic {
+                    // Write the c:marker element.
+                    self.write_marker(marker);
+                }
+            }
 
             // Write the point formatting for the series.
             if !series.points.is_empty() {
