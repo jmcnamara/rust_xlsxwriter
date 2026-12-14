@@ -5,6 +5,17 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.107.0] - Unreleased
+
+### Fixed
+
+- Fixed [`Worksheet::group_rows_collapsed()`] and
+  [`Worksheet::group_columns_collapsed()`] to allow groups that end at the
+  last row or column. See [Issue #244].
+
+  [Issue #244]: https://github.com/jmcnamara/rust_xlsxwriter/issues/244
+
+
 ## [0.106.0] - Unreleased
 
 ### Added

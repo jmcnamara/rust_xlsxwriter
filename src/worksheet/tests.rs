@@ -1471,4 +1471,51 @@ mod worksheet_tests {
 
         assert!(worksheet.images.contains_key(&(0, 1, 0, 0)));
     }
+
+    #[test]
+    fn test_collapsed_groups_at_limits() {
+        // Check for a collapsed row group at the last row with the symbols
+        // above.
+        let mut worksheet = Worksheet::new();
+        worksheet.group_symbols_above(true);
+        let result = worksheet.group_rows_collapsed(ROW_MAX - 2, ROW_MAX - 1);
+        assert!(result.is_ok());
+        assert!(worksheet.changed_rows[&(ROW_MAX - 3)].collapsed);
+
+        // Check for a collapsed row group at the last row with the symbols
+        // below.
+        let mut worksheet = Worksheet::new();
+        let result = worksheet.group_rows_collapsed(ROW_MAX - 2, ROW_MAX - 1);
+        assert!(result.is_ok());
+
+        // Check for a collapsed row group beyond the last row.
+        let mut worksheet = Worksheet::new();
+        let result = worksheet.group_rows_collapsed(ROW_MAX - 1, ROW_MAX);
+        assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
+
+        let result = worksheet.group_rows_collapsed(ROW_MAX - 1, RowNum::MAX);
+        assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
+
+        // Check for a collapsed column group at the last column with the
+        // symbols to the left.
+        let mut worksheet = Worksheet::new();
+        worksheet.group_symbols_to_left(true);
+        let result = worksheet.group_columns_collapsed(COL_MAX - 2, COL_MAX - 1);
+        assert!(result.is_ok());
+        assert!(worksheet.changed_cols[&(COL_MAX - 3)].collapsed);
+
+        // Check for a collapsed column group at the last column with the
+        // symbols to the right.
+        let mut worksheet = Worksheet::new();
+        let result = worksheet.group_columns_collapsed(COL_MAX - 2, COL_MAX - 1);
+        assert!(result.is_ok());
+
+        // Check for a collapsed column group beyond the last column.
+        let mut worksheet = Worksheet::new();
+        let result = worksheet.group_columns_collapsed(COL_MAX - 1, COL_MAX);
+        assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
+
+        let result = worksheet.group_columns_collapsed(COL_MAX - 1, ColNum::MAX);
+        assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
+    }
 }

@@ -7145,10 +7145,13 @@ impl Worksheet {
         first_row: RowNum,
         last_row: RowNum,
     ) -> Result<&mut Worksheet, XlsxError> {
-        // Set the collapsed property to the row after the collapsed group.
-        self.set_collapsed_row(last_row + 1)?;
-
         self.set_grouped_rows(first_row, last_row, true)?;
+
+        // Set the collapsed property to the row after the collapsed group, if
+        // there is one.
+        if last_row < ROW_MAX - 1 {
+            self.set_collapsed_row(last_row + 1)?;
+        }
 
         // Excel sets the collapsed property on the row before the group when
         // the symbols are above. Store it for group_symbols_above() if needed.
@@ -7531,10 +7534,13 @@ impl Worksheet {
         first_col: ColNum,
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
-        // Set the collapsed property to the column after the collapsed group.
-        self.set_collapsed_column(last_col + 1)?;
-
         self.set_grouped_columns(first_col, last_col, true)?;
+
+        // Set the collapsed property to the column after the collapsed group,
+        // if there is one.
+        if last_col < COL_MAX - 1 {
+            self.set_collapsed_column(last_col + 1)?;
+        }
 
         // Excel sets the collapsed property on the column before the group when the
         // symbols are to the left. Store it for group_symbols_to_left() if needed.
