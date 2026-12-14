@@ -220,6 +220,7 @@ mod chart_bar21;
 mod chart_bar22;
 mod chart_bar23;
 mod chart_bar24;
+mod chart_bar25;
 mod chart_blank01;
 mod chart_blank02;
 mod chart_blank03;

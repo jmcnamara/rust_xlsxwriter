@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #244]: https://github.com/jmcnamara/rust_xlsxwriter/issues/244
 
+- Fixed the secondary value axis in [`ChartType::Bar`] charts to include the
+  min, max and log base settings. See [Issue #245].
+
+  [Issue #245]: https://github.com/jmcnamara/rust_xlsxwriter/issues/245
+
 
 ## [0.106.0] - Unreleased
 

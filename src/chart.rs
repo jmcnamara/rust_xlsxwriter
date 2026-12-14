@@ -2960,11 +2960,11 @@ impl Chart {
         self.y_axis.axis_position = ChartAxisPosition::Left;
         self.y_axis.title.is_horizontal = true;
 
-        self.x2_axis.axis_type = ChartAxisType::Category;
+        self.x2_axis.axis_type = ChartAxisType::Value;
         self.x2_axis.axis_position = ChartAxisPosition::Bottom;
         self.x2_axis.crossing = ChartAxisCrossing::Automatic;
 
-        self.y2_axis.axis_type = ChartAxisType::Value;
+        self.y2_axis.axis_type = ChartAxisType::Category;
         self.y2_axis.axis_position = ChartAxisPosition::Left;
         self.y2_axis.crossing = ChartAxisCrossing::Max;
         self.y2_axis.is_hidden = true;
