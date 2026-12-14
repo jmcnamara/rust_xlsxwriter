@@ -20,6 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #245]: https://github.com/jmcnamara/rust_xlsxwriter/issues/245
 
+- Fixed [`Worksheet::group_rows_collapsed()`] and
+  [`Worksheet::group_columns_collapsed()`] to only set the collapsed property
+  on the summary row or column, like Excel. See [Issue #244].
+
 
 ## [0.106.0] - Unreleased
 

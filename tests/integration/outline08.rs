@@ -24,8 +24,9 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     // Create the a first level grouping as a collapsed group.
     worksheet.group_rows_collapsed(1, 10)?;
 
-    // Create 2 secondary collapsed groups within the first range.
-    worksheet.group_rows_collapsed(1, 4)?;
+    // Create a secondary group and a secondary collapsed group within the
+    // first range.
+    worksheet.group_rows(1, 4)?;
     worksheet.group_rows_collapsed(6, 9)?;
 
     // Check for the collapsed rows when the symbols are set after the groups.

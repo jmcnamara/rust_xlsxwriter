@@ -1649,8 +1649,8 @@ pub struct Worksheet {
     max_outline_col_level: u8,
     outline_symbols_above: bool,
     outline_symbols_left: bool,
-    collapsed_rows_above: Vec<RowNum>,
-    collapsed_cols_left: Vec<ColNum>,
+    collapsed_row_groups: Vec<(RowNum, RowNum)>,
+    collapsed_col_groups: Vec<(ColNum, ColNum)>,
     max_autofit_width: u32,
     max_autofit_row: RowNum,
 
@@ -1882,8 +1882,8 @@ impl Worksheet {
             max_outline_col_level: 0,
             outline_symbols_above: false,
             outline_symbols_left: false,
-            collapsed_rows_above: vec![],
-            collapsed_cols_left: vec![],
+            collapsed_row_groups: vec![],
+            collapsed_col_groups: vec![],
             background_image: None,
             max_autofit_width: MAX_AUTOFIT_WIDTH_PIXELS,
             max_autofit_row: ROW_MAX - 1,
@@ -7147,20 +7147,16 @@ impl Worksheet {
     ) -> Result<&mut Worksheet, XlsxError> {
         self.set_grouped_rows(first_row, last_row, true)?;
 
-        // Set the collapsed property to the row after the collapsed group, if
-        // there is one.
-        if last_row < ROW_MAX - 1 {
-            self.set_collapsed_row(last_row + 1)?;
-        }
-
-        // Excel sets the collapsed property on the row before the group when
-        // the symbols are above. Store it for group_symbols_above() if needed.
-        if first_row > 0 {
-            if self.outline_symbols_above {
-                self.set_collapsed_row(first_row - 1)?;
-            } else {
-                self.collapsed_rows_above.push(first_row - 1);
+        // Store the group so that the collapsed property can be set on its
+        // summary row at save time, when the position of the symbols is known.
+        // In constant memory mode the rows are written as they go, so it is set
+        // straight away.
+        if self.use_constant_memory {
+            if let Some(row) = self.collapsed_group_summary_row(first_row, last_row) {
+                self.set_collapsed_row(row)?;
             }
+        } else {
+            self.collapsed_row_groups.push((first_row, last_row));
         }
 
         Ok(self)
@@ -7536,21 +7532,10 @@ impl Worksheet {
     ) -> Result<&mut Worksheet, XlsxError> {
         self.set_grouped_columns(first_col, last_col, true)?;
 
-        // Set the collapsed property to the column after the collapsed group,
-        // if there is one.
-        if last_col < COL_MAX - 1 {
-            self.set_collapsed_column(last_col + 1)?;
-        }
-
-        // Excel sets the collapsed property on the column before the group when the
-        // symbols are to the left. Store it for group_symbols_to_left() if needed.
-        if first_col > 0 {
-            if self.outline_symbols_left {
-                self.set_collapsed_column(first_col - 1)?;
-            } else {
-                self.collapsed_cols_left.push(first_col - 1);
-            }
-        }
+        // Store the group so that the collapsed property can be set on its
+        // summary column at save time, when the position of the symbols is
+        // known.
+        self.collapsed_col_groups.push((first_col, last_col));
 
         Ok(self)
     }
@@ -7563,6 +7548,9 @@ impl Worksheet {
     ///
     /// In Excel this is a worksheet wide option and will apply to all row
     /// outlines in the worksheet.
+    ///
+    /// Note, in "constant memory" mode this method must be called before
+    /// [`Worksheet::group_rows_collapsed()`].
     ///
     /// # Parameters
     ///
@@ -7626,16 +7614,6 @@ impl Worksheet {
     ///
     pub fn group_symbols_above(&mut self, enable: bool) -> &mut Worksheet {
         self.outline_symbols_above = enable;
-
-        // Set the collapsed property on the stored rows from any earlier calls
-        // to group_rows_collapsed(). The rows have already been checked so any
-        // error can be ignored.
-        if enable {
-            for row in mem::take(&mut self.collapsed_rows_above) {
-                let _ = self.set_collapsed_row(row);
-            }
-        }
-
         self
     }
 
@@ -7752,16 +7730,6 @@ impl Worksheet {
     ///
     pub fn group_symbols_to_left(&mut self, enable: bool) -> &mut Worksheet {
         self.outline_symbols_left = enable;
-
-        // Set the collapsed property on the stored columns from any earlier
-        // calls to group_columns_collapsed(). The columns have already been
-        // checked so any error can be ignored.
-        if enable {
-            for col in mem::take(&mut self.collapsed_cols_left) {
-                let _ = self.set_collapsed_column(col);
-            }
-        }
-
         self
     }
 
@@ -18294,7 +18262,41 @@ impl Worksheet {
         Ok(self)
     }
 
-    // Set the collapsed property to the row after the collapse group.
+    // Set the collapsed property on the summary rows and columns of any
+    // collapsed groups. The ranges have already been checked so any error can
+    // be ignored.
+    fn set_collapsed_group_summaries(&mut self) {
+        let row_groups = mem::take(&mut self.collapsed_row_groups);
+        for &(first_row, last_row) in &row_groups {
+            if let Some(row) = self.collapsed_group_summary_row(first_row, last_row) {
+                let _ = self.set_collapsed_row(row);
+            }
+        }
+        self.collapsed_row_groups = row_groups;
+
+        let col_groups = mem::take(&mut self.collapsed_col_groups);
+        for &(first_col, last_col) in &col_groups {
+            if let Some(col) = self.collapsed_group_summary_col(first_col, last_col) {
+                let _ = self.set_collapsed_column(col);
+            }
+        }
+        self.collapsed_col_groups = col_groups;
+    }
+
+    // Get the summary row of a collapsed row group, if there is one. This is
+    // the row before the group when the symbols are above. Otherwise, it is the
+    // row after the group.
+    fn collapsed_group_summary_row(&self, first_row: RowNum, last_row: RowNum) -> Option<RowNum> {
+        if self.outline_symbols_above {
+            first_row.checked_sub(1)
+        } else if last_row < ROW_MAX - 1 {
+            Some(last_row + 1)
+        } else {
+            None
+        }
+    }
+
+    // Set the collapsed property on the summary row of a collapsed group.
     fn set_collapsed_row(&mut self, row: RowNum) -> Result<&mut Worksheet, XlsxError> {
         // Check rows are in the allowed range.
         let min_col = self.get_min_col();
@@ -18396,7 +18398,20 @@ impl Worksheet {
         Ok(self)
     }
 
-    // Set the collapsed property to the column after the collapse group.
+    // Get the summary column of a collapsed column group, if there is one. This
+    // is the column before the group when the symbols are to the left.
+    // Otherwise, it is the column after the group.
+    fn collapsed_group_summary_col(&self, first_col: ColNum, last_col: ColNum) -> Option<ColNum> {
+        if self.outline_symbols_left {
+            first_col.checked_sub(1)
+        } else if last_col < COL_MAX - 1 {
+            Some(last_col + 1)
+        } else {
+            None
+        }
+    }
+
+    // Set the collapsed property on the summary column of a collapsed group.
     fn set_collapsed_column(&mut self, col: ColNum) -> Result<&mut Worksheet, XlsxError> {
         // Check columns are in the allowed range.
         let min_row = self.get_min_row();
@@ -18449,6 +18464,10 @@ impl Worksheet {
 
     // Assemble and write the XML file up to the <sheetData> section.
     pub(crate) fn assemble_xml_file_start(&mut self) {
+        // Set the collapsed property on any collapsed group summary rows and
+        // columns, now that the position of the group symbols is known.
+        self.set_collapsed_group_summaries();
+
         xml_declaration(&mut self.writer);
 
         // Write the worksheet element.

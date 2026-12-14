@@ -1480,6 +1480,7 @@ mod worksheet_tests {
         worksheet.group_symbols_above(true);
         let result = worksheet.group_rows_collapsed(ROW_MAX - 2, ROW_MAX - 1);
         assert!(result.is_ok());
+        worksheet.set_collapsed_group_summaries();
         assert!(worksheet.changed_rows[&(ROW_MAX - 3)].collapsed);
 
         // Check for a collapsed row group at the last row with the symbols
@@ -1502,6 +1503,7 @@ mod worksheet_tests {
         worksheet.group_symbols_to_left(true);
         let result = worksheet.group_columns_collapsed(COL_MAX - 2, COL_MAX - 1);
         assert!(result.is_ok());
+        worksheet.set_collapsed_group_summaries();
         assert!(worksheet.changed_cols[&(COL_MAX - 3)].collapsed);
 
         // Check for a collapsed column group at the last column with the
