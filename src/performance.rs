@@ -195,7 +195,10 @@ There are some limitations and restrictions when using "constant memory" mode.
   using `Workbook::add_worksheet_with_constant_memory()` and
   `Workbook::add_worksheet_with_low_memory()`. This won't save memory if your
   temp directory is also mounted in memory. However, you can set the temp
-  directory to a custom location using `Workbook::set_tempdir()`.
+  directory to a custom location using `Workbook::set_tempdir()`. If a write
+  to the temp file fails, the worksheet `write_*()` methods and the workbook
+  `save*()` methods return an
+  [`XlsxError::IoError`](crate::XlsxError::IoError).
 - Functions that set formatting separately from data, such as
   [`Worksheet::set_cell_format()`](crate::Worksheet::set_cell_format), will
   only work on the current row.

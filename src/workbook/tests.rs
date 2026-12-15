@@ -359,6 +359,43 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test a failure to write to the temporary file of a constant memory
+    // worksheet. The temp file writer is replaced with a writer to a read-only
+    // file to simulate a write error.
+    #[test]
+    #[cfg(feature = "constant_memory")]
+    fn test_tempfile_write_error() -> Result<(), XlsxError> {
+        use std::fs::File;
+        use std::io::BufWriter;
+
+        let tempfile = tempfile::NamedTempFile::new()?;
+
+        // Check for an error from the write that flushes a row.
+        let mut workbook = Workbook::new();
+        let worksheet = workbook.add_worksheet_with_constant_memory()?;
+
+        let read_only = File::open(tempfile.path())?;
+        worksheet.file_writer = Some(BufWriter::with_capacity(1, read_only));
+
+        worksheet.write(0, 0, 1)?;
+        let result = worksheet.write(1, 0, 1);
+        assert!(matches!(result, Err(XlsxError::IoError(..))));
+
+        // Check for an error from the save when the last rows are flushed.
+        let mut workbook = Workbook::new();
+        let worksheet = workbook.add_worksheet_with_constant_memory()?;
+
+        let read_only = File::open(tempfile.path())?;
+        worksheet.file_writer = Some(BufWriter::new(read_only));
+
+        worksheet.write(0, 0, 1)?;
+        worksheet.write(1, 0, 1)?;
+        let result = workbook.save_to_buffer();
+        assert!(matches!(result, Err(XlsxError::IoError(..))));
+
+        Ok(())
+    }
+
     // Test the zip compression level for the xlsx container.
     #[test]
     fn test_zip_compression_level() -> Result<(), XlsxError> {

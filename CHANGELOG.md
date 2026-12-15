@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #247]: https://github.com/jmcnamara/rust_xlsxwriter/issues/247
 
+- Modified "constant memory" and "low memory" worksheets to return an
+  [`XlsxError::IoError`] instead of panicking in the rare case a write to the
+  temporary file fails. Pre-work for [Feature #246].
+
+  [Feature #246]: https://github.com/jmcnamara/rust_xlsxwriter/issues/246
+
 
 ## [0.106.0] - Unreleased
 

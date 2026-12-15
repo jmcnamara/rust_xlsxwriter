@@ -1658,6 +1658,9 @@ pub struct Worksheet {
     pub(crate) file_writer: Option<BufWriter<File>>,
 
     #[cfg(feature = "constant_memory")]
+    single_row_buffer: Vec<u8>,
+
+    #[cfg(feature = "constant_memory")]
     write_ahead: BTreeMap<RowNum, BTreeMap<ColNum, CellType>>,
 
     #[cfg(feature = "serde")]
@@ -1911,6 +1914,9 @@ impl Worksheet {
 
             #[cfg(feature = "constant_memory")]
             file_writer: None,
+
+            #[cfg(feature = "constant_memory")]
+            single_row_buffer: Vec::new(),
 
             #[cfg(feature = "constant_memory")]
             write_ahead: BTreeMap::new(),
@@ -15774,7 +15780,7 @@ impl Worksheet {
             CellType::Number { number, xf_index }
         };
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -15838,7 +15844,7 @@ impl Worksheet {
             self.has_local_string_table = true;
         }
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -15894,7 +15900,7 @@ impl Worksheet {
             string_id,
         };
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         if !self.use_inline_strings {
             self.has_local_string_table = true;
@@ -15941,7 +15947,7 @@ impl Worksheet {
             result,
         };
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -16005,7 +16011,7 @@ impl Worksheet {
             range: range.into_boxed_str(),
         };
 
-        self.insert_cell(first_row, first_col, cell);
+        self.insert_cell(first_row, first_col, cell)?;
 
         // Pad out the rest of the range with 0 result cells. We split this into
         // the first row and subsequent rows to allow us to handle "constant
@@ -16054,7 +16060,7 @@ impl Worksheet {
         // Create the appropriate cell type to hold the data.
         let cell = CellType::Blank { xf_index };
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -16081,7 +16087,7 @@ impl Worksheet {
         // Create the appropriate cell type to hold the data.
         let cell = CellType::Boolean { boolean, xf_index };
 
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -16178,7 +16184,7 @@ impl Worksheet {
         };
 
         // Store the cell error value.
-        self.insert_cell(row, col, cell);
+        self.insert_cell(row, col, cell)?;
 
         Ok(self)
     }
@@ -16251,7 +16257,8 @@ impl Worksheet {
     }
 
     // Insert a cell value into the worksheet data table structure.
-    fn insert_cell(&mut self, row: RowNum, col: ColNum, cell: CellType) {
+    #[allow(clippy::unnecessary_wraps)] // For non constant_memory mode.
+    fn insert_cell(&mut self, row: RowNum, col: ColNum, cell: CellType) -> Result<(), XlsxError> {
         if self.use_constant_memory {
             #[cfg(feature = "constant_memory")]
             {
@@ -16260,7 +16267,7 @@ impl Worksheet {
                     eprintln!(
                         "Ignoring write to previously written row {row} in 'constant memory' mode."
                     );
-                    return;
+                    return Ok(());
                 }
 
                 // If this is a new row then either buffer the data when writing
@@ -16269,10 +16276,10 @@ impl Worksheet {
                     if self.is_writing_ahead {
                         // Store cell in the write-ahead buffer.
                         Self::insert_cell_to_table(row, col, cell, &mut self.write_ahead);
-                        return;
+                        return Ok(());
                     }
 
-                    self.flush_to_row(row);
+                    self.flush_to_row(row)?;
                 }
 
                 // Store new constant memory data in the current row of the data table.
@@ -16282,6 +16289,8 @@ impl Worksheet {
             // In standard-memory mode all cell data is stored.
             Self::insert_cell_to_table(row, col, cell, &mut self.data_table);
         }
+
+        Ok(())
     }
 
     // Add a cell to one of the data tables.
@@ -19795,7 +19804,7 @@ impl Worksheet {
     // Flush the last row of constant memory data, the write-ahead cache and any
     // modified rows.
     #[cfg(feature = "constant_memory")]
-    pub(crate) fn flush_last_row(&mut self) {
+    pub(crate) fn flush_last_row(&mut self) -> Result<(), XlsxError> {
         // First find any write ahead cached rows.
         let mut remaining_rows: Vec<_> = self.write_ahead.keys().copied().collect();
 
@@ -19816,7 +19825,7 @@ impl Worksheet {
             || self.changed_rows.contains_key(&current_row);
 
         if remaining_rows.is_empty() && !has_current_row {
-            return;
+            return Ok(());
         }
 
         // Add an extra row so that the last remaining row is written, since
@@ -19827,13 +19836,15 @@ impl Worksheet {
 
         // Flush all the remaining rows.
         for remaining_row in remaining_rows {
-            self.flush_data_row(remaining_row);
+            self.flush_data_row(remaining_row)?;
         }
+
+        Ok(())
     }
 
     // Flush all constant memory data up to the next target row.
     #[cfg(feature = "constant_memory")]
-    fn flush_to_row(&mut self, next_row: RowNum) {
+    fn flush_to_row(&mut self, next_row: RowNum) -> Result<(), XlsxError> {
         // First find any write ahead cached rows.
         let mut intermediate_rows: Vec<_> = self
             .write_ahead
@@ -19853,16 +19864,18 @@ impl Worksheet {
         intermediate_rows.dedup();
 
         for intermediate_row in intermediate_rows {
-            self.flush_data_row(intermediate_row);
+            self.flush_data_row(intermediate_row)?;
         }
 
-        self.flush_data_row(next_row);
+        self.flush_data_row(next_row)
     }
 
     // Write out all the row and cell data in the constant memory data table.
+    // The row XML is written to an in-memory buffer first so that failures are
+    // limited to writing to the temp file.
     #[allow(clippy::too_many_lines)]
     #[cfg(feature = "constant_memory")]
-    fn flush_data_row(&mut self, next_row: RowNum) {
+    fn flush_data_row(&mut self, next_row: RowNum) -> Result<(), XlsxError> {
         let current_row = self.current_row;
 
         // Swap out the worksheet data structures so we can iterate over them and
@@ -19889,7 +19902,7 @@ impl Worksheet {
             }
             self.current_row = next_row;
 
-            return;
+            return self.write_single_row_buffer();
         };
 
         // The row has data. Write it out cell by cell.
@@ -19905,7 +19918,7 @@ impl Worksheet {
                 CellType::Number { number, xf_index } | CellType::DateTime { number, xf_index } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_number_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         *number,
@@ -19921,7 +19934,7 @@ impl Worksheet {
                     if let Some(string_id) = string_id {
                         let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                         Self::write_string_cell(
-                            self.file_writer(),
+                            &mut self.single_row_buffer,
                             current_row + 1,
                             col_name,
                             *string_id,
@@ -19935,7 +19948,7 @@ impl Worksheet {
                 } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_inline_rich_string_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         string,
@@ -19948,7 +19961,7 @@ impl Worksheet {
                 } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_inline_string_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         string,
@@ -19963,7 +19976,7 @@ impl Worksheet {
                 } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_formula_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         formula,
@@ -19981,7 +19994,7 @@ impl Worksheet {
                 } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_array_formula_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         formula,
@@ -19994,14 +20007,19 @@ impl Worksheet {
 
                 CellType::Blank { xf_index } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
-                    Self::write_blank_cell(self.file_writer(), current_row + 1, col_name, xf_index);
+                    Self::write_blank_cell(
+                        &mut self.single_row_buffer,
+                        current_row + 1,
+                        col_name,
+                        xf_index,
+                    );
                 }
 
                 CellType::Boolean { boolean, xf_index } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
 
                     Self::write_boolean_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         *boolean,
@@ -20013,7 +20031,7 @@ impl Worksheet {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     let image_id = self.global_embedded_image_indices[*value as usize];
                     Self::write_error_cell(
-                        self.file_writer(),
+                        &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
                         image_id,
@@ -20022,7 +20040,7 @@ impl Worksheet {
                 }
             }
         }
-        xml_end_tag(self.file_writer(), "row");
+        xml_end_tag(&mut self.single_row_buffer, "row");
 
         // Swap back in changed rows data.
         mem::swap(&mut temp_changed_rows, &mut self.changed_rows);
@@ -20033,6 +20051,26 @@ impl Worksheet {
             self.data_table.insert(next_row, columns);
         }
         self.current_row = next_row;
+
+        self.write_single_row_buffer()
+    }
+
+    // Write the buffered row to the temp file in constant memory mode.
+    #[cfg(feature = "constant_memory")]
+    fn write_single_row_buffer(&mut self) -> Result<(), XlsxError> {
+        if self.single_row_buffer.is_empty() {
+            return Ok(());
+        }
+
+        let file_writer = self
+            .file_writer
+            .as_mut()
+            .expect("constant memory worksheets required a temp file");
+
+        let result = file_writer.write_all(&self.single_row_buffer);
+        self.single_row_buffer.clear();
+
+        Ok(result?)
     }
 
     // Calculate the "spans" attribute of the <row> tag. This is an xlsx
@@ -20207,9 +20245,9 @@ impl Worksheet {
         }
 
         if has_data {
-            xml_start_tag(self.file_writer(), "row", &attributes);
+            xml_start_tag(&mut self.single_row_buffer, "row", &attributes);
         } else {
-            xml_empty_tag(self.file_writer(), "row", &attributes);
+            xml_empty_tag(&mut self.single_row_buffer, "row", &attributes);
         }
     }
 
