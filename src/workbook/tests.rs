@@ -365,6 +365,7 @@ mod workbook_tests {
     #[test]
     #[cfg(feature = "constant_memory")]
     fn test_tempfile_write_error() -> Result<(), XlsxError> {
+        use crate::worksheet::RowWriter;
         use std::fs::File;
         use std::io::BufWriter;
 
@@ -375,7 +376,7 @@ mod workbook_tests {
         let worksheet = workbook.add_worksheet_with_constant_memory()?;
 
         let read_only = File::open(tempfile.path())?;
-        worksheet.file_writer = Some(BufWriter::with_capacity(1, read_only));
+        worksheet.row_writer = Some(RowWriter::TempFile(BufWriter::with_capacity(1, read_only)));
 
         worksheet.write(0, 0, 1)?;
         let result = worksheet.write(1, 0, 1);
@@ -386,7 +387,7 @@ mod workbook_tests {
         let worksheet = workbook.add_worksheet_with_constant_memory()?;
 
         let read_only = File::open(tempfile.path())?;
-        worksheet.file_writer = Some(BufWriter::new(read_only));
+        worksheet.row_writer = Some(RowWriter::TempFile(BufWriter::new(read_only)));
 
         worksheet.write(0, 0, 1)?;
         worksheet.write(1, 0, 1)?;

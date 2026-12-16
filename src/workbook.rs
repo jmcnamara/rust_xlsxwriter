@@ -233,6 +233,9 @@ use std::io::BufWriter;
 #[cfg(feature = "constant_memory")]
 use std::path::PathBuf;
 
+#[cfg(feature = "constant_memory")]
+use crate::worksheet::RowWriter;
+
 use crate::error::XlsxError;
 use crate::feature_property_bag::FeaturePropertyBagTypes;
 use crate::format::Format;
@@ -606,7 +609,7 @@ impl Workbook {
 
         self.initialize_default_format(&mut worksheet);
 
-        worksheet.file_writer = Some(file_writer);
+        worksheet.row_writer = Some(RowWriter::TempFile(file_writer));
 
         worksheet.use_inline_strings = true;
         worksheet.use_constant_memory = true;
@@ -689,7 +692,7 @@ impl Workbook {
 
         self.initialize_default_format(&mut worksheet);
 
-        worksheet.file_writer = Some(file_writer);
+        worksheet.row_writer = Some(RowWriter::TempFile(file_writer));
 
         worksheet.use_inline_strings = false;
         worksheet.use_constant_memory = true;
@@ -742,7 +745,7 @@ impl Workbook {
     pub fn new_worksheet_with_constant_memory(&mut self) -> Result<Worksheet, XlsxError> {
         let mut worksheet = Worksheet::new();
 
-        worksheet.file_writer = Some(self.new_tempfile_writer()?);
+        worksheet.row_writer = Some(RowWriter::TempFile(self.new_tempfile_writer()?));
 
         worksheet.use_inline_strings = true;
         worksheet.use_constant_memory = true;
@@ -789,7 +792,7 @@ impl Workbook {
     pub fn new_worksheet_with_low_memory(&mut self) -> Result<Worksheet, XlsxError> {
         let mut worksheet = Worksheet::new();
 
-        worksheet.file_writer = Some(self.new_tempfile_writer()?);
+        worksheet.row_writer = Some(RowWriter::TempFile(self.new_tempfile_writer()?));
 
         worksheet.use_inline_strings = false;
         worksheet.use_constant_memory = true;

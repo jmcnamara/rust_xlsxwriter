@@ -1655,7 +1655,7 @@ pub struct Worksheet {
     max_autofit_row: RowNum,
 
     #[cfg(feature = "constant_memory")]
-    pub(crate) file_writer: Option<BufWriter<File>>,
+    pub(crate) row_writer: Option<RowWriter>,
 
     #[cfg(feature = "constant_memory")]
     single_row_buffer: Vec<u8>,
@@ -1913,7 +1913,7 @@ impl Worksheet {
             has_workbook_global_sst: false,
 
             #[cfg(feature = "constant_memory")]
-            file_writer: None,
+            row_writer: None,
 
             #[cfg(feature = "constant_memory")]
             single_row_buffer: Vec::new(),
@@ -19796,9 +19796,10 @@ impl Worksheet {
     // Get the temporary file writer used for "constant memory" mode.
     #[cfg(feature = "constant_memory")]
     pub(crate) fn file_writer(&mut self) -> &mut BufWriter<File> {
-        self.file_writer
-            .as_mut()
-            .expect("constant memory worksheets required a temp file")
+        match self.row_writer.as_mut() {
+            Some(RowWriter::TempFile(file_writer)) => file_writer,
+            None => panic!("constant memory worksheets require a temp file"),
+        }
     }
 
     // Flush the last row of constant memory data, the write-ahead cache and any
@@ -20055,19 +20056,20 @@ impl Worksheet {
         self.write_single_row_buffer()
     }
 
-    // Write the buffered row to the temp file in constant memory mode.
+    // Write the buffered row to the row writer in constant memory mode.
     #[cfg(feature = "constant_memory")]
     fn write_single_row_buffer(&mut self) -> Result<(), XlsxError> {
         if self.single_row_buffer.is_empty() {
             return Ok(());
         }
 
-        let file_writer = self
-            .file_writer
-            .as_mut()
-            .expect("constant memory worksheets required a temp file");
+        let result = match self.row_writer.as_mut() {
+            Some(RowWriter::TempFile(file_writer)) => {
+                file_writer.write_all(&self.single_row_buffer)
+            }
+            None => panic!("constant memory worksheets require a row writer"),
+        };
 
-        let result = file_writer.write_all(&self.single_row_buffer);
         self.single_row_buffer.clear();
 
         Ok(result?)
@@ -21861,6 +21863,12 @@ enum CellType {
         string: Arc<str>,
         xf_index: u32,
     },
+}
+
+// The destination for the row data of "constant memory" worksheets.
+#[cfg(feature = "constant_memory")]
+pub(crate) enum RowWriter {
+    TempFile(BufWriter<File>),
 }
 
 #[derive(Clone, Copy)]
