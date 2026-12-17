@@ -9759,7 +9759,7 @@ impl Worksheet {
 
         // Check for extended Excel 2010 data bars/icons.
         if conditional_format.has_x14_extensions() {
-            self.use_x14_extensions = true;
+            self.enable_x14_extensions();
             self.has_x14_conditional_formats = true;
         }
 
@@ -10044,7 +10044,7 @@ impl Worksheet {
         self.sparklines.push(sparkline);
 
         // Set some global worksheet flags.
-        self.use_x14_extensions = true;
+        self.enable_x14_extensions();
         self.has_sparklines = true;
 
         Ok(self)
@@ -10201,7 +10201,7 @@ impl Worksheet {
         self.sparklines.push(sparkline);
 
         // Set some global worksheet flags.
-        self.use_x14_extensions = true;
+        self.enable_x14_extensions();
         self.has_sparklines = true;
 
         Ok(self)
@@ -16508,7 +16508,7 @@ impl Worksheet {
 
         // Embedded images aren't currently supported in "constant memory" or
         // "streaming" mode since the image index isn't known until save time.
-       if self.use_constant_memory {
+        if self.use_constant_memory {
             return Err(XlsxError::ParameterError(
                 "Embedded images aren't supported in 'constant memory' or 'streaming' mode."
                     .to_string(),
@@ -17258,11 +17258,18 @@ impl Worksheet {
     /// with the Excel 2010+ worksheet format. This isn't generally required by
     /// end users.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// `enable` - Turn the property on/off. It is off by default.
     ///
     pub fn use_x14_extensions(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("use_x14_extensions()") {
+            return self;
+        }
+
         self.use_x14_extensions = enable;
         self
     }
@@ -20521,6 +20528,18 @@ impl Worksheet {
 
         // Return the packager to write the rest of the xlsx file.
         Ok(*packager)
+    }
+
+    // Enable the x14 extensions for a feature that requires them. In
+    // "streaming" mode the extension namespaces are written in the root
+    // element before the cell data, so they can't be enabled after that.
+    fn enable_x14_extensions(&mut self) {
+        #[cfg(feature = "streaming")]
+        if self.has_preamble {
+            return;
+        }
+
+        self.use_x14_extensions = true;
     }
 
     // Check, and warn, if a method that changes the worksheet XML "preamble"

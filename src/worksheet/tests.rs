@@ -1520,4 +1520,26 @@ mod worksheet_tests {
         let result = worksheet.group_columns_collapsed(COL_MAX - 1, ColNum::MAX);
         assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
     }
+
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_x14_extensions_in_streaming_mode() -> Result<(), XlsxError> {
+        let sparkline = Sparkline::new().set_range(("Sheet1", 0, 0, 0, 2));
+
+        // Check that the extensions are enabled before the preamble is written.
+        let mut worksheet = Worksheet::new();
+        worksheet.use_streaming = true;
+        worksheet.add_sparkline(0, 3, &sparkline)?;
+        assert!(worksheet.use_x14_extensions);
+
+        // Check that they aren't enabled after the preamble is written.
+        let mut worksheet = Worksheet::new();
+        worksheet.use_streaming = true;
+        worksheet.has_preamble = true;
+        worksheet.add_sparkline(0, 3, &sparkline)?;
+        worksheet.use_x14_extensions(true);
+        assert!(!worksheet.use_x14_extensions);
+
+        Ok(())
+    }
 }
