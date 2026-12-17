@@ -74,6 +74,13 @@ use crate::workbook::Workbook;
 use crate::worksheet::Worksheet;
 use crate::{xmlwriter, Comment, DocProperties, Visible, NUM_IMAGE_FORMATS};
 
+// The Packager used by a "streaming" worksheet to write its data directly to
+// the xlsx file. The writer is boxed since the Workbook isn't generic, and the
+// Packager is in a Mutex so that the Workbook remains Sync. It is only accessed
+// via `&mut` so the Mutex is never locked.
+#[cfg(feature = "streaming")]
+pub(crate) type StreamingPackager = Mutex<Packager<Box<dyn Write + Send>>>;
+
 // Packager struct to assemble the xlsx file.
 pub struct Packager<W: Write> {
     zip: ZipWriter<StreamWriter<W>>,
@@ -120,7 +127,7 @@ impl<W: Write + Send> Packager<W> {
         mut self,
         workbook: &mut Workbook,
         options: &PackagerOptions,
-    ) -> Result<(), XlsxError> {
+    ) -> Result<W, XlsxError> {
         // Write the sub-component files.
         self.write_content_types_file(options)?;
         self.write_root_rels_file(options)?;
@@ -159,7 +166,12 @@ impl<W: Write + Send> Packager<W> {
                 continue;
             }
 
-            self.write_worksheet_file(worksheet, index)?;
+            // Write the worksheet except for a "streaming" worksheet (which has
+            // already been written/streamed).
+            if !worksheet.use_streaming {
+                self.write_worksheet_file(worksheet, index)?;
+            }
+
             if worksheet.has_relationships() {
                 self.write_worksheet_rels_file(worksheet, index)?;
             }
@@ -227,10 +239,25 @@ impl<W: Write + Send> Packager<W> {
             self.write_feature_property_bag(&options.feature_property_bags)?;
         }
 
-        // Close the zip file.
-        self.zip.finish()?;
+        // Close the zip file and return the writer.
+        let writer = self.zip.finish()?.into_inner();
+
+        Ok(writer)
+    }
+
+    // Start the worksheet file for a "streaming" worksheet.
+    #[cfg(feature = "streaming")]
+    pub(crate) fn start_streaming_worksheet_file(&mut self, index: usize) -> Result<(), XlsxError> {
+        let filename = format!("xl/worksheets/sheet{index}.xml");
+        self.zip.start_file(filename, self.zip_options)?;
 
         Ok(())
+    }
+
+    // Write data from a "streaming" worksheet to its worksheet file.
+    #[cfg(feature = "streaming")]
+    pub(crate) fn write_streaming_data(&mut self, data: &[u8]) -> std::io::Result<()> {
+        self.zip.write_all(data)
     }
 
     // -----------------------------------------------------------------------

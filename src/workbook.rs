@@ -233,8 +233,11 @@ use std::io::BufWriter;
 #[cfg(feature = "constant_memory")]
 use std::path::PathBuf;
 
-#[cfg(feature = "constant_memory")]
+#[cfg(any(feature = "constant_memory", feature = "streaming"))]
 use crate::worksheet::RowWriter;
+
+#[cfg(feature = "streaming")]
+use crate::packager::StreamingPackager;
 
 use crate::error::XlsxError;
 use crate::feature_property_bag::FeaturePropertyBagTypes;
@@ -372,6 +375,12 @@ pub struct Workbook {
 
     #[cfg(feature = "constant_memory")]
     tempdir: Option<PathBuf>,
+
+    #[cfg(feature = "streaming")]
+    streaming_state: StreamingState,
+
+    #[cfg(feature = "streaming")]
+    streaming_packager: Option<StreamingPackager>,
 }
 
 impl Default for Workbook {
@@ -468,6 +477,12 @@ impl Workbook {
 
             #[cfg(feature = "constant_memory")]
             tempdir: None,
+
+            #[cfg(feature = "streaming")]
+            streaming_state: StreamingState::NotStarted,
+
+            #[cfg(feature = "streaming")]
+            streaming_packager: None,
         }
     }
 
@@ -1365,6 +1380,8 @@ impl Workbook {
     /// ```
     ///
     pub fn save<P: AsRef<Path>>(&mut self, path: P) -> Result<(), XlsxError> {
+        self.check_streaming_save()?;
+
         #[cfg(feature = "test-resave")]
         {
             // Some test code to test double/multiple saves.
@@ -1487,6 +1504,170 @@ impl Workbook {
         W: Write + Send,
     {
         self.save_internal(writer)?;
+        Ok(())
+    }
+
+    /// Start saving the workbook to a writer in "streaming" mode.
+    ///
+    /// Start a "streaming" save where the data of a worksheet added with
+    /// [`Workbook::add_worksheet_with_streaming()`] is written directly to the
+    /// writer as it is written to the worksheet. The save is completed with
+    /// [`Workbook::save_to_writer_finish()`].
+    ///
+    /// # Parameters
+    ///
+    /// - `writer`: An object that implements the [`Write`] trait.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::StreamingError`] - The streaming save has already been
+    ///   started.
+    ///
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    pub fn save_to_writer_start<W>(&mut self, writer: W) -> Result<(), XlsxError>
+    where
+        W: Write + Send + 'static,
+    {
+        if !matches!(self.streaming_state, StreamingState::NotStarted) {
+            return Err(XlsxError::StreamingError(
+                "save_to_writer_start() can only be called once".to_string(),
+            ));
+        }
+
+        // Create the Packager early so we have direct access to the zip. The
+        // writer is boxed so that it can be stored in the non-generic Workbook.
+        let writer: Box<dyn Write + Send> = Box::new(writer);
+        let packager = Packager::new(writer, self.use_large_file, self.zip_compression_level);
+
+        self.streaming_packager = Some(Mutex::new(packager));
+        self.streaming_state = StreamingState::Started;
+
+        Ok(())
+    }
+
+    /// Add a new worksheet that supports "streaming" mode.
+    ///
+    /// Add a new [`Worksheet`] whose data is written directly to the writer of
+    /// [`Workbook::save_to_writer_start()`]. It has the same row by row
+    /// restrictions as a "constant memory" worksheet, and methods that change
+    /// the worksheet layout must be called before any cell data is written.
+    /// Only one streaming worksheet is supported per workbook.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
+    ///   started, or a streaming worksheet has already been added.
+    /// - [`XlsxError::ZipError`] - An error when starting the worksheet file.
+    ///
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    pub fn add_worksheet_with_streaming(&mut self) -> Result<&mut Worksheet, XlsxError> {
+        if !matches!(self.streaming_state, StreamingState::Started) {
+            return Err(XlsxError::StreamingError(
+                "add_worksheet_with_streaming() must be called after save_to_writer_start()"
+                    .to_string(),
+            ));
+        }
+
+        let Some(mut packager) = self.streaming_packager.take() else {
+            return Err(XlsxError::StreamingError(
+                "only one streaming worksheet is supported per workbook".to_string(),
+            ));
+        };
+
+        // The worksheet file index is required to name xl/worksheets/sheetN.xml.
+        let file_index = self.worksheets.iter().filter(|w| !w.is_chartsheet).count() + 1;
+        packager
+            .get_mut()
+            .expect("Mutex poisoned")
+            .start_streaming_worksheet_file(file_index)?;
+
+        let name = format!("Sheet{}", self.num_worksheets + 1);
+        self.num_worksheets += 1;
+
+        let mut worksheet = Worksheet::new();
+        worksheet.set_name(&name).unwrap();
+
+        self.initialize_default_format(&mut worksheet);
+
+        worksheet.row_writer = Some(RowWriter::Stream(Box::new(packager)));
+        worksheet.streaming_file_index = file_index;
+
+        worksheet.use_inline_strings = true;
+        worksheet.use_constant_memory = true;
+        worksheet.use_streaming = true;
+
+        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
+        worksheet.has_workbook_global_xfs = true;
+
+        self.worksheets.push(worksheet);
+        let worksheet = self.worksheets.last_mut().unwrap();
+
+        Ok(worksheet)
+    }
+
+    /// Finish saving the workbook in "streaming" mode.
+    ///
+    /// This is the companion function to [`Workbook::save_to_writer_start()`].
+    /// It writes the remaining worksheet and workbook data to the writer and
+    /// flushes it to complete the xlsx file.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
+    ///   started, has already finished, or the streaming worksheet has been
+    ///   moved or removed.
+    /// - [`XlsxError::IoError`] - A file I/O error.
+    /// - [`XlsxError::ZipError`] - An error when creating the xlsx file.
+    ///
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    pub fn save_to_writer_finish(&mut self) -> Result<(), XlsxError> {
+        if !matches!(self.streaming_state, StreamingState::Started) {
+            return Err(XlsxError::StreamingError(
+                "save_to_writer_finish() must be called once after save_to_writer_start()"
+                    .to_string(),
+            ));
+        }
+
+        self.streaming_state = StreamingState::Finished;
+
+        let package_options = self.prepare_save()?;
+
+        // Get the packager back from a streaming worksheet after the data has
+        // been written.
+        let packager = match self.streaming_packager.take() {
+            Some(packager) => packager.into_inner().expect("Mutex poisoned"),
+            None => {
+                let file_index = self
+                    .worksheets
+                    .iter()
+                    .filter(|w| !w.is_chartsheet)
+                    .position(|w| w.use_streaming);
+
+                let Some(worksheet) = self.worksheets.iter_mut().find(|w| w.use_streaming) else {
+                    return Err(XlsxError::StreamingError(
+                        "the streaming worksheet has been removed from the workbook".to_string(),
+                    ));
+                };
+
+                if file_index.map(|i| i + 1) != Some(worksheet.streaming_file_index) {
+                    return Err(XlsxError::StreamingError(
+                        "the streaming worksheet has been moved in the workbook".to_string(),
+                    ));
+                }
+
+                worksheet
+                    .finish_streaming()?
+                    .into_inner()
+                    .expect("Mutex poisoned")
+            }
+        };
+
+        let mut writer = packager.assemble_file(self, &package_options)?;
+        writer.flush()?;
+
         Ok(())
     }
 
@@ -2668,6 +2849,23 @@ impl Workbook {
         }
     }
 
+    // Check that the standard save methods aren't used with a "streaming" save.
+    #[cfg_attr(
+        not(feature = "streaming"),
+        allow(clippy::unnecessary_wraps, clippy::unused_self)
+    )]
+    fn check_streaming_save(&self) -> Result<(), XlsxError> {
+        #[cfg(feature = "streaming")]
+        if !matches!(self.streaming_state, StreamingState::NotStarted) {
+            return Err(XlsxError::StreamingError(
+                "save(), save_to_buffer() and save_to_writer() can't be used with save_to_writer_start()"
+                    .to_string(),
+            ));
+        }
+
+        Ok(())
+    }
+
     // Initialize the default format for a worksheet.
     fn initialize_default_format(&mut self, worksheet: &mut Worksheet) {
         worksheet.initialize_default_format(
@@ -2781,6 +2979,8 @@ impl Workbook {
 
     // Internal function to prepare the workbook and write it to the xlsx file.
     fn save_internal<W: Write + Send>(&mut self, writer: W) -> Result<(), XlsxError> {
+        self.check_streaming_save()?;
+
         let package_options = self.prepare_save()?;
         self.write_package(writer, &package_options)?;
         Ok(())
@@ -2987,7 +3187,12 @@ impl Workbook {
                 self.first_sheet = i as u16;
             }
         }
-        self.worksheets[active_index].set_active(true);
+
+        // Tab selection isn't supported for "streaming" worksheets.
+        if !self.worksheets[active_index].use_streaming {
+            self.worksheets[active_index].set_active(true);
+        }
+
         self.active_tab = active_index as u16;
     }
 
@@ -4006,6 +4211,14 @@ impl Workbook {
 // -----------------------------------------------------------------------
 // Helper enums/structs/functions.
 // -----------------------------------------------------------------------
+
+// The state of a "streaming" save, see `Workbook::save_to_writer_start()`.
+#[cfg(feature = "streaming")]
+enum StreamingState {
+    NotStarted,
+    Started,
+    Finished,
+}
 
 /// The `CalculationMode` enum defines the formula calculation modes for a
 /// workbook.

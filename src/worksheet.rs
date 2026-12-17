@@ -1382,6 +1382,9 @@ use crate::{
 #[cfg(feature = "enhanced_autofit")]
 use ssfmt::{FormatOptions, NumberFormat};
 
+#[cfg(feature = "streaming")]
+use crate::packager::StreamingPackager;
+
 use crate::drawing::{Drawing, DrawingCoordinates, DrawingInfo, DrawingObject, DrawingType};
 use crate::error::XlsxError;
 use crate::format::Format;
@@ -1534,6 +1537,7 @@ pub struct Worksheet {
     pub(crate) vml_shape_id: u32,
     pub(crate) is_chartsheet: bool,
     pub(crate) use_constant_memory: bool,
+    pub(crate) use_streaming: bool,
     pub(crate) use_inline_strings: bool,
     pub(crate) current_row: RowNum,
     pub(crate) workbook_xf_indices: Arc<RwLock<HashMap<Format, u32>>>,
@@ -1654,14 +1658,23 @@ pub struct Worksheet {
     max_autofit_width: u32,
     max_autofit_row: RowNum,
 
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     pub(crate) row_writer: Option<RowWriter>,
 
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     single_row_buffer: Vec<u8>,
 
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     write_ahead: BTreeMap<RowNum, BTreeMap<ColNum, CellType>>,
+
+    #[cfg(feature = "streaming")]
+    has_preamble: bool,
+
+    #[cfg(feature = "streaming")]
+    pub(crate) streaming_file_index: usize,
+
+    #[cfg(feature = "streaming")]
+    has_user_dimensions: bool,
 
     #[cfg(feature = "serde")]
     pub(crate) serializer_state: SerializerState,
@@ -1904,6 +1917,7 @@ impl Worksheet {
             background_relationships: vec![],
             is_chartsheet: false,
             use_constant_memory: false,
+            use_streaming: false,
             use_inline_strings: false,
             has_sheet_data: false,
             current_row: 0,
@@ -1912,14 +1926,23 @@ impl Worksheet {
             has_workbook_global_xfs: false,
             has_workbook_global_sst: false,
 
-            #[cfg(feature = "constant_memory")]
+            #[cfg(any(feature = "constant_memory", feature = "streaming"))]
             row_writer: None,
 
-            #[cfg(feature = "constant_memory")]
+            #[cfg(any(feature = "constant_memory", feature = "streaming"))]
             single_row_buffer: Vec::new(),
 
-            #[cfg(feature = "constant_memory")]
+            #[cfg(any(feature = "constant_memory", feature = "streaming"))]
             write_ahead: BTreeMap::new(),
+
+            #[cfg(feature = "streaming")]
+            has_preamble: false,
+
+            #[cfg(feature = "streaming")]
+            streaming_file_index: 0,
+
+            #[cfg(feature = "streaming")]
+            has_user_dimensions: false,
 
             #[cfg(feature = "serde")]
             serializer_state: SerializerState::new(),
@@ -5268,6 +5291,9 @@ impl Worksheet {
     /// [`Worksheet::insert_image()`] above for details on the supported image
     /// types.
     ///
+    /// Note, this method isn't currently supported in "constant memory" or
+    /// "streaming" mode.
+    ///
     /// # Parameters
     ///
     /// - `row`: The zero indexed row number.
@@ -5362,6 +5388,9 @@ impl Worksheet {
     /// add a cell background color. See the [`Worksheet::embed_image()`]
     /// example above.
     ///
+    /// Note, this method isn't currently supported in "constant memory" or
+    /// "streaming" mode.
+    ///
     /// # Parameters
     ///
     /// - `row`: The zero indexed row number.
@@ -5373,6 +5402,9 @@ impl Worksheet {
     ///
     /// - [`XlsxError::RowColumnLimitError`] - Row or column exceeds Excel's
     ///   worksheet limits.
+    /// - [`XlsxError::ParameterError`] - Embedded images can only be added to
+    ///   the current row in "constant memory" mode. They cannot be added to a
+    ///   previously written row.
     ///
     pub fn embed_image_with_format(
         &mut self,
@@ -6837,6 +6869,9 @@ impl Worksheet {
     /// them into a single group. This is generally to allow a subtotal
     /// row/column.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `first_row`: The first row of the range. Zero indexed.
@@ -6981,6 +7016,10 @@ impl Worksheet {
         first_row: RowNum,
         last_row: RowNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("group_rows()") {
+            return Ok(self);
+        }
+
         self.set_grouped_rows(first_row, last_row, false)
     }
 
@@ -6997,6 +7036,9 @@ impl Worksheet {
     ///
     /// Note, in "constant memory" mode this method must be called before the
     /// first row of the group is written.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7151,6 +7193,10 @@ impl Worksheet {
         first_row: RowNum,
         last_row: RowNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("group_rows_collapsed()") {
+            return Ok(self);
+        }
+
         self.set_grouped_rows(first_row, last_row, true)?;
 
         // Store the group so that the collapsed property can be set on its
@@ -7178,6 +7224,9 @@ impl Worksheet {
     ///
     /// See [`Worksheet::group_rows()`] above for an explanation on how to create
     /// sub-groupings.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7343,6 +7392,10 @@ impl Worksheet {
         first_col: ColNum,
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("group_columns()") {
+            return Ok(self);
+        }
+
         self.set_grouped_columns(first_col, last_col, false)
     }
 
@@ -7356,6 +7409,9 @@ impl Worksheet {
     ///
     /// See [`Worksheet::group_rows()`] above for an explanation on how to
     /// create sub-groupings.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7536,6 +7592,10 @@ impl Worksheet {
         first_col: ColNum,
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("group_columns_collapsed()") {
+            return Ok(self);
+        }
+
         self.set_grouped_columns(first_col, last_col, true)?;
 
         // Store the group so that the collapsed property can be set on its
@@ -7557,6 +7617,9 @@ impl Worksheet {
     ///
     /// Note, in "constant memory" mode this method must be called before
     /// [`Worksheet::group_rows_collapsed()`].
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7619,6 +7682,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_group_symbols_above.png">
     ///
     pub fn group_symbols_above(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("group_symbols_above()") {
+            return self;
+        }
+
         self.outline_symbols_above = enable;
         self
     }
@@ -7632,6 +7699,9 @@ impl Worksheet {
     ///
     /// In Excel this is a worksheet wide option and will apply to all column
     /// outlines in the worksheet.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7735,6 +7805,10 @@ impl Worksheet {
     ///
     ///
     pub fn group_symbols_to_left(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("group_symbols_to_left()") {
+            return self;
+        }
+
         self.outline_symbols_left = enable;
         self
     }
@@ -7861,6 +7935,9 @@ impl Worksheet {
     /// Note, there is no equivalent method for columns because the file format
     /// already optimizes the storage of a large number of contiguous columns.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `height`: The row height in character units. Must be greater than 0.0.
@@ -7896,6 +7973,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_default_row_height.png">
     ///
     pub fn set_default_row_height(&mut self, height: impl Into<f64>) -> &mut Worksheet {
+        if self.check_streaming_mode("set_default_row_height()") {
+            return self;
+        }
+
         let height = height.into();
 
         if height <= 0.0 {
@@ -7917,11 +7998,18 @@ impl Worksheet {
     ///
     /// The height is specified in pixels, where the default height is 20.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `height`: The row height in pixels.
     ///
     pub fn set_default_row_height_pixels(&mut self, height: u32) -> &mut Worksheet {
+        if self.check_streaming_mode("set_default_row_height_pixels()") {
+            return self;
+        }
+
         let height = 0.75 * f64::from(height);
         self.set_default_row_height(height)
     }
@@ -7942,6 +8030,9 @@ impl Worksheet {
     ///
     /// Note, there is no equivalent method for columns because the file format
     /// already optimizes the storage of a large number of contiguous columns.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -7987,6 +8078,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_hide_unused_rows.png">
     ///
     pub fn hide_unused_rows(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("hide_unused_rows()") {
+            return self;
+        }
+
         self.hide_unused_rows = enable;
         self
     }
@@ -8009,6 +8104,9 @@ impl Worksheet {
     /// precise.
     ///
     /// See also the [`Worksheet::autofit()`] method.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8062,6 +8160,10 @@ impl Worksheet {
         col: ColNum,
         width: impl Into<f64>,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_width()") {
+            return Ok(self);
+        }
+
         let width_pixels = self.column_width_to_pixels(width.into());
 
         self.set_column_width_internal(col, width_pixels, false)
@@ -8076,6 +8178,9 @@ impl Worksheet {
     /// [`Worksheet::set_column_width()`] method.
     ///
     /// See also the [`Worksheet::autofit()`] method.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8129,6 +8234,10 @@ impl Worksheet {
         col: ColNum,
         width: u32,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_width_pixels()") {
+            return Ok(self);
+        }
+
         self.set_column_width_internal(col, width, false)
     }
 
@@ -8148,6 +8257,9 @@ impl Worksheet {
     /// Excel. However, it is supported for users who wish to implement their
     /// own version of auto-fit.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `col`: The zero indexed column number.
@@ -8163,6 +8275,10 @@ impl Worksheet {
         col: ColNum,
         width: u32,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_autofit_width()") {
+            return Ok(self);
+        }
+
         self.set_column_width_internal(col, width, true)
     }
 
@@ -8176,6 +8292,9 @@ impl Worksheet {
     /// A future version of this library may support automatic merging of
     /// explicit cell formatting with the column formatting but that isn't
     /// currently supported.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8230,6 +8349,10 @@ impl Worksheet {
         col: ColNum,
         format: &Format,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_format()") {
+            return Ok(self);
+        }
+
         // Get a suitable minimum value for the dimension check/set.
         let min_row = self.get_min_row();
 
@@ -8266,6 +8389,9 @@ impl Worksheet {
     /// The `set_column_hidden()` method is used to hide a column. This can be
     /// used, for example, to hide intermediary steps in a complicated
     /// calculation.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8307,6 +8433,10 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_column_hidden.png">
     ///
     pub fn set_column_hidden(&mut self, col: ColNum) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_hidden()") {
+            return Ok(self);
+        }
+
         // Check if column is in the allowed range without updating dimensions.
         if col >= COL_MAX {
             return Err(XlsxError::RowColumnLimitError);
@@ -8323,6 +8453,9 @@ impl Worksheet {
     /// This is a syntactic shortcut for setting the width for a range of
     /// contiguous cells. See [`Worksheet::set_column_width()`] for more
     /// details on the single column version.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8343,6 +8476,10 @@ impl Worksheet {
         last_col: ColNum,
         width: impl Into<f64>,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_range_width()") {
+            return Ok(self);
+        }
+
         // Check order of first/last values.
         if first_col > last_col {
             return Err(XlsxError::RowColumnOrderError);
@@ -8359,6 +8496,9 @@ impl Worksheet {
     /// This is a syntactic shortcut for setting the width in pixels for a range of
     /// contiguous cells. See [`Worksheet::set_column_width_pixels()`] for more
     /// details on the single column version.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8379,6 +8519,10 @@ impl Worksheet {
         last_col: ColNum,
         width: u32,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_range_width_pixels()") {
+            return Ok(self);
+        }
+
         // Check order of first/last values.
         if first_col > last_col {
             return Err(XlsxError::RowColumnOrderError);
@@ -8416,6 +8560,9 @@ impl Worksheet {
     /// example below). This is relatively efficient since it is stored as a
     /// single XML element. This is also how Excel applies a format to an entire
     /// worksheet.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -8476,6 +8623,10 @@ impl Worksheet {
         last_col: ColNum,
         format: &Format,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_range_format()") {
+            return Ok(self);
+        }
+
         // Check order of first/last values.
         if first_col > last_col {
             return Err(XlsxError::RowColumnOrderError);
@@ -8523,6 +8674,9 @@ impl Worksheet {
     /// [`Worksheet::set_column_hidden()`] for more details on the single column
     /// version.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `first_col`: The first column of the range. Zero indexed.
@@ -8540,6 +8694,10 @@ impl Worksheet {
         first_col: ColNum,
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_column_range_hidden()") {
+            return Ok(self);
+        }
+
         // Check order of first/last values.
         if first_col > last_col {
             return Err(XlsxError::RowColumnOrderError);
@@ -8571,6 +8729,9 @@ impl Worksheet {
     ///
     /// [`Workbook::set_default_format()`]: crate::workbook::Workbook::set_default_format
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `format`: The new default [`Format`] property for the worksheet.
@@ -8592,6 +8753,10 @@ impl Worksheet {
         row_height: u32,
         col_width: u32,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_default_format()") {
+            return Ok(self);
+        }
+
         if self.xf_formats.len() > 1 {
             return Err(XlsxError::DefaultFormatError(
                 "Default format must be set before writing with any other formats.".to_string(),
@@ -8817,6 +8982,9 @@ impl Worksheet {
     /// [Auto-hiding filtered rows]:
     ///     https://rustxlsxwriter.github.io/formulas/autofilters.html#auto-hiding-filtered-rows
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `col`: The zero indexed column number.
@@ -8888,6 +9056,10 @@ impl Worksheet {
         col: ColNum,
         filter_condition: &FilterCondition,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("filter_column()") {
+            return Ok(self);
+        }
+
         // Check if column is in the allowed range without updating dimensions.
         if col >= COL_MAX {
             return Err(XlsxError::RowColumnLimitError);
@@ -10414,6 +10586,9 @@ impl Worksheet {
     /// Only one range of cells can be selected. The default cell selection is
     /// (0, 0, 0, 0), "A1".
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `first_row`: The first row of the range. (All zero indexed.)
@@ -10464,6 +10639,10 @@ impl Worksheet {
         last_row: RowNum,
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_selection()") {
+            return Ok(self);
+        }
+
         // Check rows and cols are in the allowed range.
         if !self.check_dimensions_only(first_row, first_col)
             || !self.check_dimensions_only(last_row, last_col)
@@ -10500,6 +10679,9 @@ impl Worksheet {
     ///
     /// This `set_top_left_cell()` method can be used to set the top leftmost
     /// visible cell in the worksheet.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -10549,6 +10731,10 @@ impl Worksheet {
         row: RowNum,
         col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_top_left_cell()") {
+            return Ok(self);
+        }
+
         // Check row and col are in the allowed range.
         if !self.check_dimensions_only(row, col) {
             return Err(XlsxError::RowColumnLimitError);
@@ -12752,6 +12938,9 @@ impl Worksheet {
     /// [`Format::set_reading_direction()`](crate::Format::set_reading_direction)
     /// method to set the direction of the text within the cells.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `enable`: Turn the property on/off. It is off by default.
@@ -12809,6 +12998,10 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_right_to_left.png">
     ///
     pub fn set_right_to_left(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("set_right_to_left()") {
+            return self;
+        }
+
         self.right_to_left = enable;
         self
     }
@@ -12818,6 +13011,8 @@ impl Worksheet {
     /// The `set_active()` method is used to specify which worksheet is
     /// initially visible in a multi-sheet workbook. If no worksheet is set then
     /// the first worksheet is made the active worksheet, like in Excel.
+    ///
+    /// Note, this method isn't supported in "streaming" mode.
     ///
     /// # Parameters
     ///
@@ -12857,6 +13052,11 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_active.png">
     ///
     pub fn set_active(&mut self, enable: bool) -> &mut Worksheet {
+        if self.use_streaming {
+            eprintln!("Worksheet::set_active() isn't supported in 'streaming' mode.");
+            return self;
+        }
+
         self.active = enable;
 
         // Activated worksheets must also be selected and cannot be hidden.
@@ -12877,6 +13077,8 @@ impl Worksheet {
     /// way of grouping them together so that, for example, several worksheets
     /// could be printed in one go. A worksheet that has been activated via the
     /// [`Worksheet::set_active()`] method will also appear as selected.
+    ///
+    /// Note, this method isn't supported in "streaming" mode.
     ///
     /// # Parameters
     ///
@@ -12918,6 +13120,11 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_selected.png">
     ///
     pub fn set_selected(&mut self, enable: bool) -> &mut Worksheet {
+        if self.use_streaming {
+            eprintln!("Worksheet::set_selected() isn't supported in 'streaming' mode.");
+            return self;
+        }
+
         self.selected = enable;
 
         // Selected worksheets cannot be hidden.
@@ -13083,6 +13290,9 @@ impl Worksheet {
     /// worksheet tab. This is useful for highlighting the important tab in a
     /// group of worksheets.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `color`: The tab color property defined by a [`Color`] enum
@@ -13128,6 +13338,10 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_tab_color.png">
     ///
     pub fn set_tab_color(&mut self, color: impl Into<Color>) -> &mut Worksheet {
+        if self.check_streaming_mode("set_tab_color()") {
+            return self;
+        }
+
         let color = color.into();
         if color.is_valid() {
             self.tab_color = color;
@@ -13332,7 +13546,14 @@ impl Worksheet {
     /// This method is used to display the worksheet in “View -> Normal”
     /// mode. This is the default.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     pub fn set_view_normal(&mut self) -> &mut Worksheet {
+        if self.check_streaming_mode("set_view_normal()") {
+            return self;
+        }
+
         self.page_view = PageView::Normal;
         self
     }
@@ -13342,7 +13563,14 @@ impl Worksheet {
     /// This method is used to display the worksheet in “View -> Page Layout”
     /// mode.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     pub fn set_view_page_layout(&mut self) -> &mut Worksheet {
+        if self.check_streaming_mode("set_view_page_layout()") {
+            return self;
+        }
+
         self.page_view = PageView::PageLayout;
         self.page_setup_changed = true;
         self
@@ -13353,7 +13581,14 @@ impl Worksheet {
     /// This method is used to display the worksheet in “View -> Page Break
     /// Preview” mode.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     pub fn set_view_page_break_preview(&mut self) -> &mut Worksheet {
+        if self.check_streaming_mode("set_view_page_break_preview()") {
+            return self;
+        }
+
         self.page_view = PageView::PageBreaks;
         self.page_setup_changed = true;
         self
@@ -13476,6 +13711,9 @@ impl Worksheet {
     /// the scale of the printed page in Excel. For that you should use
     /// [`Worksheet::set_print_scale()`].
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `zoom`: The worksheet zoom level.
@@ -13510,6 +13748,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_zoom.png">
     ///
     pub fn set_zoom(&mut self, zoom: u16) -> &mut Worksheet {
+        if self.check_streaming_mode("set_zoom()") {
+            return self;
+        }
+
         if !(10..=400).contains(&zoom) {
             eprintln!("Zoom factor {zoom} outside Excel range: 10 <= zoom <= 400.");
             return self;
@@ -13550,6 +13792,9 @@ impl Worksheet {
     ///
     /// In Excel it is also possible to set "split" panes without freezing them.
     /// That feature isn't currently supported by `rust_xlsxwriter`.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -13609,6 +13854,10 @@ impl Worksheet {
         row: RowNum,
         col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_freeze_panes()") {
+            return Ok(self);
+        }
+
         // Check row and col are in the allowed range.
         if !self.check_dimensions_only(row, col) {
             return Err(XlsxError::RowColumnLimitError);
@@ -13625,6 +13874,9 @@ impl Worksheet {
     /// cell in the scrolling range. For example you may want to freeze the top
     /// row but have the worksheet pre-scrolled so that cell `A20` is visible in
     /// the scrolled area. See the example below.
+    ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -13675,6 +13927,10 @@ impl Worksheet {
         row: RowNum,
         col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_freeze_panes_top_cell()") {
+            return Ok(self);
+        }
+
         // Check row and col are in the allowed range.
         if !self.check_dimensions_only(row, col) {
             return Err(XlsxError::RowColumnLimitError);
@@ -14257,6 +14513,9 @@ impl Worksheet {
     /// See also the documentation on [Worksheet Page Setup -
     /// Page](../worksheet/index.html#page-setup---page).
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `scale`: The print scale factor.
@@ -14287,6 +14546,10 @@ impl Worksheet {
     /// ```
     ///
     pub fn set_print_scale(&mut self, scale: u16) -> &mut Worksheet {
+        if self.check_streaming_mode("set_print_scale()") {
+            return self;
+        }
+
         if !(10..=400).contains(&scale) {
             eprintln!("Scale factor {scale} outside Excel range: 10 <= zoom <= 400.");
             return self;
@@ -14333,6 +14596,9 @@ impl Worksheet {
     /// See also the documentation on [Worksheet Page Setup -
     /// Page](../worksheet/index.html#page-setup---page).
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `width`: Number of pages horizontally.
@@ -14371,6 +14637,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_print_fit_to_pages.png">
     ///
     pub fn set_print_fit_to_pages(&mut self, width: u16, height: u16) -> &mut Worksheet {
+        if self.check_streaming_mode("set_print_fit_to_pages()") {
+            return self;
+        }
+
         self.fit_width = width;
         self.fit_height = height;
 
@@ -14434,6 +14704,9 @@ impl Worksheet {
     /// To turn on/off the printed gridlines see the
     /// [`Worksheet::set_print_gridlines()`] method below.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `enable`: Turn the property on/off. It is on by default.
@@ -14470,6 +14743,10 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_screen_gridlines.png">
     ///
     pub fn set_screen_gridlines(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("set_screen_gridlines()") {
+            return self;
+        }
+
         self.screen_gridlines = enable;
 
         self
@@ -14856,6 +15133,9 @@ impl Worksheet {
     /// width explicitly after calling `autofit()` will override the autofit
     /// value.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Examples
     ///
     /// The following example demonstrates auto-fitting the worksheet column
@@ -14948,6 +15228,10 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_autofit_with_format2.png">
     ///
     pub fn autofit(&mut self) -> &mut Worksheet {
+        if self.check_streaming_mode("autofit()") {
+            return self;
+        }
+
         self.autofit_worksheet()
     }
 
@@ -15006,6 +15290,9 @@ impl Worksheet {
     /// limit for autofitting long strings. A value of 300 pixels is recommended
     /// as a good compromise between column width and readability.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `max_width`: The maximum column width, in pixels, to use for
@@ -15017,6 +15304,10 @@ impl Worksheet {
         note = "use `set_autofit_max_width()` and `autofit()` instead"
     )]
     pub fn autofit_to_max_width(&mut self, max_width: u32) -> &mut Worksheet {
+        if self.check_streaming_mode("autofit_to_max_width()") {
+            return self;
+        }
+
         self.set_autofit_max_width(max_width);
         self.autofit_worksheet()
     }
@@ -15044,6 +15335,9 @@ impl Worksheet {
     ///
     /// The name must be also be unique across the worksheets in the workbook.
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `name`: The vba name. It must follow the Excel rules, shown above.
@@ -15054,6 +15348,10 @@ impl Worksheet {
     ///   criteria, shown above.
     ///
     pub fn set_vba_name(&mut self, name: impl Into<String>) -> Result<&mut Worksheet, XlsxError> {
+        if self.check_streaming_mode("set_vba_name()") {
+            return Ok(self);
+        }
+
         let name = name.into();
         utility::validate_vba_name(&name)?;
         self.vba_codename = Some(name);
@@ -15176,6 +15474,9 @@ impl Worksheet {
     /// of turning off the Excel option "Show a zero in cells that have zero
     /// value".
     ///
+    /// Note, in "streaming" mode this method must be called before any data
+    /// is written to the worksheet.
+    ///
     /// # Parameters
     ///
     /// - `enable`: Turn the property on/off. It is off by default.
@@ -15216,6 +15517,10 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_hidden_zeros.png">
     ///
     pub fn set_hidden_zeroes(&mut self, enable: bool) -> &mut Worksheet {
+        if self.check_streaming_mode("set_hidden_zeroes()") {
+            return self;
+        }
+
         self.hidden_zeroes = enable;
 
         self
@@ -15425,6 +15730,78 @@ impl Worksheet {
             .entry(error_type)
             .and_modify(|sqref| *sqref = format!("{sqref} {range}"))
             .or_insert(range);
+
+        Ok(self)
+    }
+
+    /// Set the cell range dimensions of a "streaming" worksheet.
+    ///
+    /// For each worksheet in a workbook Excel stores the maximum and minimum
+    /// cell range near the start of the worksheet file. The `rust_xlsxwriter`
+    /// library replicates this record based on the cell, row and column data
+    /// that the user has written.
+    ///
+    /// The dimensions record has to be written before any cell data but in
+    /// "streaming" mode it isn't possible to determine the dimensions of the
+    /// worksheet in advance. The default workaround for this is not to write
+    /// the dimensions record at all, since it is optional according to the file
+    /// specification. This works for Excel and the majority of file readers but
+    /// may cause an issue for an application that expects it.
+    ///
+    /// In order to work around this the `set_dimensions()` method allows you to
+    /// set the data range for the worksheet manually. This information can
+    /// often be derived in advance from the size of the dataset to be written.
+    ///
+    /// Note, this method must be called before any data is written to the
+    /// worksheet and is only available when the `streaming` feature is enabled.
+    /// It is ignored, with a warning, for worksheets that aren't in "streaming"
+    /// mode.
+    ///
+    /// # Parameters
+    ///
+    /// - `first_row`: The first row of the range. (All zero indexed.)
+    /// - `first_col`: The first column of the range.
+    /// - `last_row`: The last row of the range.
+    /// - `last_col`: The last column of the range.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::RowColumnLimitError`] - Row or column exceeds Excel's
+    ///   worksheet limits.
+    /// - [`XlsxError::RowColumnOrderError`] - First row or column is larger
+    ///   than the last row or column.
+    ///
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    pub fn set_dimensions(
+        &mut self,
+        first_row: RowNum,
+        first_col: ColNum,
+        last_row: RowNum,
+        last_col: ColNum,
+    ) -> Result<&mut Worksheet, XlsxError> {
+        if !self.use_streaming {
+            eprintln!("Worksheet::set_dimensions() is only supported in 'streaming' mode.");
+            return Ok(self);
+        }
+
+        if self.check_streaming_mode("set_dimensions()") {
+            return Ok(self);
+        }
+
+        // Check rows and cols are in the allowed range.
+        if !self.check_dimensions(first_row, first_col)
+            || !self.check_dimensions(last_row, last_col)
+        {
+            return Err(XlsxError::RowColumnLimitError);
+        }
+
+        // Check order of first/last values.
+        if first_row > last_row || first_col > last_col {
+            return Err(XlsxError::RowColumnOrderError);
+        }
+
+        self.has_user_dimensions = true;
 
         Ok(self)
     }
@@ -16129,17 +16506,18 @@ impl Worksheet {
     ) -> Result<&mut Worksheet, XlsxError> {
         self.allow_for_worksheet_only("Images")?;
 
+        // Embedded images aren't currently supported in "constant memory" or
+        // "streaming" mode since the image index isn't known until save time.
+       if self.use_constant_memory {
+            return Err(XlsxError::ParameterError(
+                "Embedded images aren't supported in 'constant memory' or 'streaming' mode."
+                    .to_string(),
+            ));
+        }
+
         // Check row and columns are in the allowed range.
         if !self.check_dimensions(row, col) {
             return Err(XlsxError::RowColumnLimitError);
-        }
-
-        // Since embedded images need to have an associated cell error type they
-        // can only be written in the current row for constant memory mode.
-        if self.use_constant_memory && row < self.current_row {
-            return Err(XlsxError::ParameterError(format!(
-                "Cannot embed image to previously written row {row} in 'constant memory' mode."
-            )));
         }
 
         let image_id = match self.embedded_image_ids.get(&image.hash) {
@@ -16260,7 +16638,7 @@ impl Worksheet {
     #[allow(clippy::unnecessary_wraps)] // For non constant_memory mode.
     fn insert_cell(&mut self, row: RowNum, col: ColNum, cell: CellType) -> Result<(), XlsxError> {
         if self.use_constant_memory {
-            #[cfg(feature = "constant_memory")]
+            #[cfg(any(feature = "constant_memory", feature = "streaming"))]
             {
                 // Ignore already flushed/written rows.
                 if row < self.current_row {
@@ -18804,6 +19182,13 @@ impl Worksheet {
 
     // Write the <dimension> element.
     fn write_dimension(&mut self) {
+        // In "streaming" mode omit the <dimension> element if the user hasn't
+        // set the dimensions.
+        #[cfg(feature = "streaming")]
+        if self.use_streaming && !self.has_user_dimensions {
+            return;
+        }
+
         let mut attributes = vec![];
         let mut range = "A1".to_string();
 
@@ -19796,15 +20181,16 @@ impl Worksheet {
     // Get the temporary file writer used for "constant memory" mode.
     #[cfg(feature = "constant_memory")]
     pub(crate) fn file_writer(&mut self) -> &mut BufWriter<File> {
-        match self.row_writer.as_mut() {
-            Some(RowWriter::TempFile(file_writer)) => file_writer,
-            None => panic!("constant memory worksheets require a temp file"),
-        }
+        let Some(RowWriter::TempFile(file_writer)) = self.row_writer.as_mut() else {
+            panic!("constant memory worksheets require a temp file");
+        };
+
+        file_writer
     }
 
     // Flush the last row of constant memory data, the write-ahead cache and any
     // modified rows.
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     pub(crate) fn flush_last_row(&mut self) -> Result<(), XlsxError> {
         // First find any write ahead cached rows.
         let mut remaining_rows: Vec<_> = self.write_ahead.keys().copied().collect();
@@ -19844,7 +20230,7 @@ impl Worksheet {
     }
 
     // Flush all constant memory data up to the next target row.
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     fn flush_to_row(&mut self, next_row: RowNum) -> Result<(), XlsxError> {
         // First find any write ahead cached rows.
         let mut intermediate_rows: Vec<_> = self
@@ -19875,7 +20261,7 @@ impl Worksheet {
     // The row XML is written to an in-memory buffer first so that failures are
     // limited to writing to the temp file.
     #[allow(clippy::too_many_lines)]
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     fn flush_data_row(&mut self, next_row: RowNum) -> Result<(), XlsxError> {
         let current_row = self.current_row;
 
@@ -20057,22 +20443,103 @@ impl Worksheet {
     }
 
     // Write the buffered row to the row writer in constant memory mode.
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     fn write_single_row_buffer(&mut self) -> Result<(), XlsxError> {
         if self.single_row_buffer.is_empty() {
             return Ok(());
         }
 
+        // In "streaming" mode the XML before the cell data is written ahead of
+        // the first row.
+        #[cfg(feature = "streaming")]
+        if self.use_streaming && !self.has_preamble {
+            self.has_sheet_data = true;
+            self.write_preamble_when_streaming()?;
+        }
+
         let result = match self.row_writer.as_mut() {
+            #[cfg(feature = "constant_memory")]
             Some(RowWriter::TempFile(file_writer)) => {
                 file_writer.write_all(&self.single_row_buffer)
             }
+            #[cfg(feature = "streaming")]
+            Some(RowWriter::Stream(packager)) => packager
+                .get_mut()
+                .expect("Mutex poisoned")
+                .write_streaming_data(&self.single_row_buffer),
             None => panic!("constant memory worksheets require a row writer"),
         };
 
         self.single_row_buffer.clear();
 
         Ok(result?)
+    }
+
+    // Write any XML data before the <sheetData> cell data section for a "streaming"
+    // worksheet. After this call any methods that try to change it are ignored.
+    #[cfg(feature = "streaming")]
+    fn write_preamble_when_streaming(&mut self) -> Result<(), XlsxError> {
+        self.has_preamble = true;
+
+        xmlwriter::reset(&mut self.writer);
+        self.assemble_xml_file_start();
+
+        let Some(RowWriter::Stream(packager)) = self.row_writer.as_mut() else {
+            panic!("streaming worksheets require a stream writer");
+        };
+
+        packager
+            .get_mut()
+            .expect("Mutex poisoned")
+            .write_streaming_data(self.writer.get_ref())?;
+
+        xmlwriter::reset(&mut self.writer);
+
+        Ok(())
+    }
+
+    // Write any remaining rows and the XML after <sheetData> for a "streaming" worksheet.
+    #[cfg(feature = "streaming")]
+    pub(crate) fn finish_streaming(&mut self) -> Result<StreamingPackager, XlsxError> {
+        self.flush_last_row()?;
+
+        if !self.has_preamble {
+            self.write_preamble_when_streaming()?;
+        }
+
+        xmlwriter::reset(&mut self.writer);
+        self.assemble_xml_file_end();
+
+        let Some(RowWriter::Stream(mut packager)) = self.row_writer.take() else {
+            panic!("streaming worksheets require a stream writer");
+        };
+
+        packager
+            .get_mut()
+            .expect("Mutex poisoned")
+            .write_streaming_data(self.writer.get_ref())?;
+
+        // Return the packager to write the rest of the xlsx file.
+        Ok(*packager)
+    }
+
+    // Check, and warn, if a method that changes the worksheet XML "preamble"
+    // before <sheetData> is called after a "streaming" worksheet has been
+    // started since the change would be lost.
+    #[cfg_attr(
+        not(feature = "streaming"),
+        allow(unused_variables, clippy::unused_self)
+    )]
+    fn check_streaming_mode(&self, method: &str) -> bool {
+        #[cfg(feature = "streaming")]
+        if self.has_preamble {
+            eprintln!(
+                "Worksheet::{method} must be called before writing cell data in 'streaming' mode."
+            );
+            return true;
+        }
+
+        false
     }
 
     // Calculate the "spans" attribute of the <row> tag. This is an xlsx
@@ -20192,7 +20659,7 @@ impl Worksheet {
     }
 
     // Write the <row> element in constant memory mode.
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     fn write_constant_table_row(
         &mut self,
         row_num: RowNum,
@@ -20345,7 +20812,7 @@ impl Worksheet {
     }
 
     // Write the <c> element for an inline rich string.
-    #[cfg(feature = "constant_memory")]
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
     fn write_inline_rich_string_cell<W: Write>(
         writer: &mut W,
         row: RowNum,
@@ -21865,10 +22332,15 @@ enum CellType {
     },
 }
 
-// The destination for the row data of "constant memory" worksheets.
-#[cfg(feature = "constant_memory")]
+// The destination for the row data of "constant memory" and "streaming"
+// worksheets.
+#[cfg(any(feature = "constant_memory", feature = "streaming"))]
 pub(crate) enum RowWriter {
+    #[cfg(feature = "constant_memory")]
     TempFile(BufWriter<File>),
+
+    #[cfg(feature = "streaming")]
+    Stream(Box<StreamingPackager>),
 }
 
 #[derive(Clone, Copy)]

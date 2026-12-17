@@ -1222,6 +1222,8 @@ mod set_start_page04;
 mod shared_strings01;
 mod shared_strings02;
 mod simple03;
+#[cfg(feature = "streaming")]
+mod streaming01;
 mod styles01;
 mod styles02;
 mod tab_color01;

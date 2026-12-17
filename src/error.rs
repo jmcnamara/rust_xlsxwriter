@@ -245,6 +245,14 @@ pub enum XlsxError {
     #[cfg(feature = "polars")]
     #[cfg_attr(docsrs, doc(cfg(feature = "polars")))]
     PolarsError(PolarsError),
+
+    /// An error that is raised when the "streaming" save methods or worksheets
+    /// are used out of order, such as adding a streaming worksheet before calling
+    /// [`Workbook::save_to_writer_start()`](crate::Workbook::save_to_writer_start).
+    /// This requires the `streaming` feature to be enabled.
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    StreamingError(String),
 }
 
 impl Error for XlsxError {
@@ -448,6 +456,11 @@ impl fmt::Display for XlsxError {
             #[cfg(feature = "polars")]
             XlsxError::PolarsError(error) => {
                 write!(f, "{error}")
+            }
+
+            #[cfg(feature = "streaming")]
+            XlsxError::StreamingError(error) => {
+                write!(f, "Streaming error: '{error}'.")
             }
         }
     }

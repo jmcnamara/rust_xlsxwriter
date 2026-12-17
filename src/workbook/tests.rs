@@ -397,6 +397,101 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test the "streaming" save methods when they are called out of order.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_state_errors() -> Result<(), XlsxError> {
+        // Check for errors before save_to_writer_start().
+        let mut workbook = Workbook::new();
+
+        let result = workbook.add_worksheet_with_streaming();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        // Check for errors after save_to_writer_start().
+        workbook.save_to_writer_start(Vec::new())?;
+
+        let result = workbook.save_to_writer_start(Vec::new());
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        let result = workbook.save_to_buffer();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        workbook.add_worksheet_with_streaming()?;
+
+        let result = workbook.add_worksheet_with_streaming();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        // Check for errors after save_to_writer_finish().
+        workbook.save_to_writer_finish()?;
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        let result = workbook.save_to_buffer();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        Ok(())
+    }
+
+    // Test a "streaming" worksheet that is removed or moved before the save.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_worksheet_moved() -> Result<(), XlsxError> {
+        // Check for an error when the streaming worksheet is removed.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        workbook.add_worksheet_with_streaming()?;
+
+        workbook.worksheets_mut().clear();
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        // Check for an error when the streaming worksheet is moved.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        workbook.add_worksheet_with_streaming()?;
+        workbook.add_worksheet();
+
+        workbook.worksheets_mut().swap(0, 1);
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        Ok(())
+    }
+
+    // Test set_dimensions() for "streaming" worksheets.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_set_dimensions() -> Result<(), XlsxError> {
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+
+        // Check for errors in the range parameters.
+        let result = worksheet.set_dimensions(0, 0, 1_048_576, 0);
+        assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
+
+        let result = worksheet.set_dimensions(2, 0, 1, 0);
+        assert!(matches!(result, Err(XlsxError::RowColumnOrderError)));
+
+        // Check that data outside the range isn't an error.
+        worksheet.set_dimensions(1, 1, 2, 2)?;
+        worksheet.write(1, 1, 1)?;
+        worksheet.write(3, 3, 1)?;
+
+        // Check that the range is ignored for non-streaming worksheets.
+        let worksheet = workbook.add_worksheet();
+        worksheet.set_dimensions(0, 0, 0, 0)?;
+        worksheet.write(1, 1, 1)?;
+
+        Ok(())
+    }
+
     // Test the zip compression level for the xlsx container.
     #[test]
     fn test_zip_compression_level() -> Result<(), XlsxError> {

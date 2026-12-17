@@ -59,6 +59,11 @@ jiff = ["dep:jiff"]
 # to a minimum when writing large files.
 constant_memory = ["dep:tempfile"]
 
+# `streaming`: Enable "streaming" mode where the worksheet data is written
+# directly to the output xlsx file. This keeps memory usage to a minimum without
+# the need for a temporary file.
+streaming = []
+
 # `enhanced_autofit`: This features provides autofit support for formatted
 # numbers via the `ssfmt` crate.
 enhanced_autofit = ["dep:ssfmt"]

@@ -1,0 +1,25 @@
+name: Rust - test streaming feature
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Run the integration tests for the streaming feature set
+      run: cargo test --test integration --features streaming
+
+    - name: Run the lib tests for the streaming feature set
+      run: cargo test --lib --features streaming
+
+    - name: Run the lib tests for the streaming + constant_memory feature set
+      run: cargo test --lib --features streaming,constant_memory
