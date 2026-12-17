@@ -1676,6 +1676,14 @@ pub struct Worksheet {
     #[cfg(feature = "streaming")]
     has_user_dimensions: bool,
 
+    // TODO: Temporary. See check_streaming_preamble().
+    #[cfg(feature = "streaming")]
+    streaming_preamble: Vec<u8>,
+
+    // TODO: Temporary. See check_streaming_preamble().
+    #[cfg(feature = "streaming")]
+    streaming_preamble_dimensions: Option<CellRange>,
+
     #[cfg(feature = "serde")]
     pub(crate) serializer_state: SerializerState,
 }
@@ -1943,6 +1951,12 @@ impl Worksheet {
 
             #[cfg(feature = "streaming")]
             has_user_dimensions: false,
+
+            #[cfg(feature = "streaming")]
+            streaming_preamble: vec![],
+
+            #[cfg(feature = "streaming")]
+            streaming_preamble_dimensions: None,
 
             #[cfg(feature = "serde")]
             serializer_state: SerializerState::new(),
@@ -20491,6 +20505,10 @@ impl Worksheet {
         xmlwriter::reset(&mut self.writer);
         self.assemble_xml_file_start();
 
+        // TODO: Temporary. See check_streaming_preamble().
+        self.streaming_preamble.clone_from(self.writer.get_ref());
+        self.streaming_preamble_dimensions = Some(self.dimensions.clone());
+
         let Some(RowWriter::Stream(packager)) = self.row_writer.as_mut() else {
             panic!("streaming worksheets require a stream writer");
         };
@@ -20514,6 +20532,9 @@ impl Worksheet {
             self.write_preamble_when_streaming()?;
         }
 
+        // TODO: Temporary. See check_streaming_preamble().
+        self.check_streaming_preamble();
+
         xmlwriter::reset(&mut self.writer);
         self.assemble_xml_file_end();
 
@@ -20528,6 +20549,34 @@ impl Worksheet {
 
         // Return the packager to write the rest of the xlsx file.
         Ok(*packager)
+    }
+
+    // TODO: Temporary check, to be removed once the "streaming" implementation
+    // is complete. The preamble is written before the cell data and can't be
+    // changed after that. This function regenerates it at save time and warns
+    // if it is different.
+    #[cfg(feature = "streaming")]
+    fn check_streaming_preamble(&mut self) {
+        let dimensions = self.dimensions.clone();
+        if let Some(preamble_dimensions) = self.streaming_preamble_dimensions.take() {
+            self.dimensions = preamble_dimensions;
+        }
+
+        xmlwriter::reset(&mut self.writer);
+        self.assemble_xml_file_start();
+        let is_unchanged = *self.writer.get_ref() == self.streaming_preamble;
+
+        xmlwriter::reset(&mut self.writer);
+        self.dimensions = dimensions;
+
+        if !is_unchanged {
+            eprintln!(
+                "Worksheet '{}' was changed after the 'streaming' preamble was written.",
+                self.name
+            );
+        }
+
+        debug_assert!(is_unchanged, "streaming preamble changed");
     }
 
     // Enable the x14 extensions for a feature that requires them. In
