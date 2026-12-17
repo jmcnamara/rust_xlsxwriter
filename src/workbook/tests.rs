@@ -464,6 +464,26 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test the VBA codename of a "streaming" worksheet in a xlsm file.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_vba_codename() -> Result<(), XlsxError> {
+        let mut workbook = Workbook::new();
+        workbook.add_vba_project("tests/input/macros/vbaProject01.bin")?;
+        workbook.add_worksheet();
+        workbook.save_to_writer_start(Vec::new())?;
+
+        // Check for the default codename before the worksheet data is written.
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+        assert_eq!(Some("Sheet2".to_string()), worksheet.vba_codename);
+
+        worksheet.write(0, 0, 1)?;
+        worksheet.write(1, 0, 1)?;
+        workbook.save_to_writer_finish()?;
+
+        Ok(())
+    }
+
     // Test set_dimensions() for "streaming" worksheets.
     #[test]
     #[cfg(feature = "streaming")]
