@@ -1224,6 +1224,44 @@ mod shared_strings02;
 mod simple03;
 #[cfg(feature = "streaming")]
 mod streaming01;
+#[cfg(feature = "streaming")]
+mod streaming02;
+#[cfg(feature = "streaming")]
+mod streaming04;
+#[cfg(feature = "streaming")]
+mod streaming05;
+#[cfg(feature = "streaming")]
+mod streaming06;
+#[cfg(feature = "streaming")]
+mod streaming07;
+#[cfg(feature = "streaming")]
+mod streaming08;
+#[cfg(feature = "streaming")]
+mod streaming13;
+#[cfg(feature = "streaming")]
+mod streaming14;
+#[cfg(feature = "streaming")]
+mod streaming20;
+#[cfg(feature = "streaming")]
+mod streaming21;
+#[cfg(feature = "streaming")]
+mod streaming22;
+#[cfg(feature = "streaming")]
+mod streaming23;
+#[cfg(feature = "streaming")]
+mod streaming24;
+#[cfg(feature = "streaming")]
+mod streaming25;
+#[cfg(feature = "streaming")]
+mod streaming26;
+#[cfg(feature = "streaming")]
+mod streaming27;
+#[cfg(feature = "streaming")]
+mod streaming28;
+#[cfg(feature = "streaming")]
+mod streaming29;
+#[cfg(feature = "streaming")]
+mod streaming30;
 mod styles01;
 mod styles02;
 mod tab_color01;

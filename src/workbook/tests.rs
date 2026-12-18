@@ -397,6 +397,135 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test that a "streaming" worksheet creates the same xlsx file as a
+    // "constant memory" worksheet, apart from the <dimension> element. The
+    // workbook has standard worksheets and a chartsheet around the streaming
+    // worksheet, which has objects that require relationships.
+    #[test]
+    #[cfg(all(feature = "streaming", feature = "constant_memory"))]
+    fn test_streaming_matches_constant_memory() -> Result<(), XlsxError> {
+        use crate::{Chart, ChartType, Format, Image, Note, Table};
+        use regex::Regex;
+        use std::collections::BTreeMap;
+        use std::io::{Read, Write};
+        use std::sync::{Arc, Mutex};
+
+        // A writer that shares its data so that it can be read after the
+        // streaming save, which takes ownership of the writer.
+        #[derive(Clone)]
+        struct SharedWriter(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for SharedWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let create_xlsx_file = |streaming: bool| -> Result<Vec<u8>, XlsxError> {
+            let writer = SharedWriter(Arc::new(Mutex::new(vec![])));
+            let mut workbook = Workbook::new();
+            if streaming {
+                workbook.save_to_writer_start(writer.clone())?;
+            }
+
+            let bold = Format::new().set_bold();
+
+            let worksheet = workbook.add_worksheet();
+            worksheet.write_with_format(0, 0, "Summary", &bold)?;
+
+            let worksheet = if streaming {
+                workbook.add_worksheet_with_streaming()?
+            } else {
+                workbook.add_worksheet_with_constant_memory()?
+            };
+
+            worksheet.set_name("Data")?;
+            worksheet.set_column_width(0, 20)?;
+            worksheet.set_freeze_panes(1, 0)?;
+
+            worksheet.write_with_format(0, 0, "Name", &bold)?;
+            worksheet.write_with_format(0, 1, "Value", &bold)?;
+            for row in 1..=20 {
+                worksheet.write(row, 0, format!("Item {row}"))?;
+                worksheet.write(row, 1, row)?;
+            }
+            worksheet.write_formula(21, 1, "=SUM(B2:B21)")?;
+            worksheet.write_url(22, 0, "https://www.rust-lang.org")?;
+            worksheet.merge_range(23, 0, 23, 1, "Merged", &bold)?;
+
+            worksheet.insert_note(1, 0, &Note::new("A note"))?;
+            worksheet.insert_image(2, 3, &Image::new("tests/input/images/red.png")?)?;
+
+            let mut chart = Chart::new(ChartType::Column);
+            chart.add_series().set_values(("Data", 1, 1, 20, 1));
+            worksheet.insert_chart(5, 3, &chart)?;
+
+            worksheet.add_table(30, 0, 33, 1, &Table::new())?;
+            for row in 31..=33 {
+                worksheet.write(row, 0, "Total")?;
+                worksheet.write(row, 1, row)?;
+            }
+
+            let chartsheet = workbook.add_chartsheet();
+            chartsheet.insert_chart(0, 0, &chart)?;
+
+            let worksheet = workbook.add_worksheet();
+            worksheet.write(0, 0, "Notes")?;
+
+            if streaming {
+                workbook.save_to_writer_finish()?;
+                let data = writer.0.lock().unwrap().clone();
+                Ok(data)
+            } else {
+                workbook.save_to_buffer()
+            }
+        };
+
+        // Get the xlsx file parts, without the creation time and the dimension
+        // element, which isn't written by default for streaming worksheets.
+        let xlsx_parts = |data: &[u8]| -> Result<BTreeMap<String, String>, XlsxError> {
+            let dimension = Regex::new(r#"<dimension ref="[^"]*"/>"#).unwrap();
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data))?;
+            let mut parts = BTreeMap::new();
+
+            for i in 0..archive.len() {
+                let mut file = archive.by_index(i)?;
+                let name = file.name()?.to_string();
+                if name == "docProps/core.xml" {
+                    continue;
+                }
+
+                let mut contents = vec![];
+                file.read_to_end(&mut contents)?;
+                let contents = String::from_utf8_lossy(&contents);
+                let contents = dimension.replace(&contents, "").to_string();
+
+                parts.insert(name, contents);
+            }
+
+            Ok(parts)
+        };
+
+        let expected = xlsx_parts(&create_xlsx_file(false)?)?;
+        let got = xlsx_parts(&create_xlsx_file(true)?)?;
+
+        // Check for the same parts and the same contents in each part.
+        assert_eq!(
+            expected.keys().collect::<Vec<_>>(),
+            got.keys().collect::<Vec<_>>()
+        );
+        for (name, contents) in &expected {
+            assert_eq!(contents, &got[name], "{name}");
+        }
+
+        Ok(())
+    }
+
     // Test the "streaming" save methods when they are called out of order.
     #[test]
     #[cfg(feature = "streaming")]
