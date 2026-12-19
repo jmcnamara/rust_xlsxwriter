@@ -648,6 +648,137 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test errors from the "streaming" writer. The writer fails after a set
+    // number of bytes to simulate an error at different stages of the save.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_write_errors() -> Result<(), XlsxError> {
+        use std::io::Write;
+        use std::sync::{Arc, Mutex};
+
+        // A writer that fails after a number of bytes. The byte count is
+        // shared so that it can be read after the writer is moved.
+        #[derive(Clone)]
+        struct FailingWriter {
+            written: Arc<Mutex<usize>>,
+            limit: usize,
+        }
+
+        impl Write for FailingWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                let mut written = self.written.lock().unwrap();
+                if *written + buf.len() > self.limit {
+                    return Err(std::io::Error::other("write failed"));
+                }
+                *written += buf.len();
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let failing_writer = |limit: usize| FailingWriter {
+            written: Arc::new(Mutex::new(0)),
+            limit,
+        };
+
+        // Check for an error when the worksheet file is started.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(failing_writer(0))?;
+
+        let result = workbook.add_worksheet_with_streaming();
+        assert!(matches!(result, Err(XlsxError::ZipError(..))));
+
+        // Get the size of the worksheet file header for the next tests.
+        let writer = failing_writer(usize::MAX);
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(writer.clone())?;
+        workbook.add_worksheet_with_streaming()?;
+        let header_size = *writer.written.lock().unwrap();
+
+        // Check for an error when rows are written.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(failing_writer(header_size))?;
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+
+        let mut result = Ok(&mut *worksheet);
+        for row in 0..100_000 {
+            result = worksheet.write(row, 0, row);
+            if result.is_err() {
+                break;
+            }
+        }
+        assert!(matches!(result, Err(XlsxError::IoError(..))));
+
+        // Check for an error when the save is finished.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(failing_writer(header_size))?;
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+        worksheet.write(0, 0, "Hello")?;
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::ZipError(..))));
+
+        Ok(())
+    }
+
+    // Test that use_zip_large_file() is applied to a "streaming" save when it
+    // is called before save_to_writer_start(), and ignored after it.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_zip_large_file() -> Result<(), XlsxError> {
+        use std::io::Write;
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct SharedWriter(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for SharedWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let file_size = |large_file: Option<bool>| -> Result<usize, XlsxError> {
+            let writer = SharedWriter(Arc::new(Mutex::new(vec![])));
+            let mut workbook = Workbook::new();
+
+            if large_file == Some(true) {
+                workbook.use_zip_large_file(true);
+            }
+
+            workbook.save_to_writer_start(writer.clone())?;
+
+            if large_file == Some(false) {
+                workbook.use_zip_large_file(true);
+            }
+
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            worksheet.write(0, 0, "Hello")?;
+            workbook.save_to_writer_finish()?;
+
+            let size = writer.0.lock().unwrap().len();
+            Ok(size)
+        };
+
+        let default_size = file_size(None)?;
+
+        // Check for the larger Zip64 file when set before the save starts.
+        assert!(file_size(Some(true))? > default_size);
+
+        // Check that the option is ignored when set after the save starts.
+        assert_eq!(default_size, file_size(Some(false))?);
+
+        Ok(())
+    }
+
     // Test the zip compression level for the xlsx container.
     #[test]
     fn test_zip_compression_level() -> Result<(), XlsxError> {
