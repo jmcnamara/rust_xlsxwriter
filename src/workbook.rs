@@ -1563,6 +1563,35 @@ impl Workbook {
     #[cfg(feature = "streaming")]
     #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
     pub fn add_worksheet_with_streaming(&mut self) -> Result<&mut Worksheet, XlsxError> {
+        self.add_streaming_worksheet(true)
+    }
+
+    /// Add a new worksheet that supports "streaming" and "low memory" mode.
+    ///
+    /// This method is the same as [`Workbook::add_worksheet_with_streaming()`]
+    /// except that strings are stored in the workbook shared string table
+    /// instead of being written inline. This is the equivalent of "low memory"
+    /// mode and is useful for worksheets with a lot of repeated strings.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
+    ///   started, or a streaming worksheet has already been added.
+    /// - [`XlsxError::ZipError`] - An error when starting the worksheet file.
+    ///
+    #[cfg(feature = "streaming")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
+    pub fn add_worksheet_with_low_memory_streaming(&mut self) -> Result<&mut Worksheet, XlsxError> {
+        self.add_streaming_worksheet(false)
+    }
+
+    // Internal function to add a "streaming" worksheet with inline or shared
+    // strings.
+    #[cfg(feature = "streaming")]
+    fn add_streaming_worksheet(
+        &mut self,
+        use_inline_strings: bool,
+    ) -> Result<&mut Worksheet, XlsxError> {
         if !matches!(self.streaming_state, StreamingState::Started) {
             return Err(XlsxError::StreamingError(
                 "add_worksheet_with_streaming() must be called after save_to_writer_start()"
@@ -1594,7 +1623,7 @@ impl Workbook {
         worksheet.row_writer = Some(RowWriter::Stream(Box::new(packager)));
         worksheet.streaming_file_index = file_index;
 
-        worksheet.use_inline_strings = true;
+        worksheet.use_inline_strings = use_inline_strings;
         worksheet.use_constant_memory = true;
         worksheet.use_streaming = true;
 
@@ -1606,6 +1635,11 @@ impl Workbook {
 
         worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
         worksheet.has_workbook_global_xfs = true;
+
+        if !use_inline_strings {
+            worksheet.string_table = Arc::clone(&self.string_table);
+            worksheet.has_workbook_global_sst = true;
+        }
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();

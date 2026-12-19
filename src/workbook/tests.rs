@@ -398,9 +398,10 @@ mod workbook_tests {
     }
 
     // Test that a "streaming" worksheet creates the same xlsx file as a
-    // "constant memory" worksheet, apart from the <dimension> element. The
-    // workbook has standard worksheets and a chartsheet around the streaming
-    // worksheet, which has objects that require relationships.
+    // "constant memory" worksheet, and a "streaming low memory" worksheet the
+    // same as a "low memory" worksheet, apart from the <dimension> element.
+    // The workbook has standard worksheets and a chartsheet around the
+    // streaming worksheet, which has objects that require relationships.
     #[test]
     #[cfg(all(feature = "streaming", feature = "constant_memory"))]
     fn test_streaming_matches_constant_memory() -> Result<(), XlsxError> {
@@ -426,7 +427,7 @@ mod workbook_tests {
             }
         }
 
-        let create_xlsx_file = |streaming: bool| -> Result<Vec<u8>, XlsxError> {
+        let create_xlsx_file = |streaming: bool, low_memory: bool| -> Result<Vec<u8>, XlsxError> {
             let writer = SharedWriter(Arc::new(Mutex::new(vec![])));
             let mut workbook = Workbook::new();
             if streaming {
@@ -438,10 +439,11 @@ mod workbook_tests {
             let worksheet = workbook.add_worksheet();
             worksheet.write_with_format(0, 0, "Summary", &bold)?;
 
-            let worksheet = if streaming {
-                workbook.add_worksheet_with_streaming()?
-            } else {
-                workbook.add_worksheet_with_constant_memory()?
+            let worksheet = match (streaming, low_memory) {
+                (true, true) => workbook.add_worksheet_with_low_memory_streaming()?,
+                (true, false) => workbook.add_worksheet_with_streaming()?,
+                (false, true) => workbook.add_worksheet_with_low_memory()?,
+                (false, false) => workbook.add_worksheet_with_constant_memory()?,
             };
 
             worksheet.set_name("Data")?;
@@ -511,16 +513,18 @@ mod workbook_tests {
             Ok(parts)
         };
 
-        let expected = xlsx_parts(&create_xlsx_file(false)?)?;
-        let got = xlsx_parts(&create_xlsx_file(true)?)?;
+        for low_memory in [false, true] {
+            let expected = xlsx_parts(&create_xlsx_file(false, low_memory)?)?;
+            let got = xlsx_parts(&create_xlsx_file(true, low_memory)?)?;
 
-        // Check for the same parts and the same contents in each part.
-        assert_eq!(
-            expected.keys().collect::<Vec<_>>(),
-            got.keys().collect::<Vec<_>>()
-        );
-        for (name, contents) in &expected {
-            assert_eq!(contents, &got[name], "{name}");
+            // Check for the same parts and the same contents in each part.
+            assert_eq!(
+                expected.keys().collect::<Vec<_>>(),
+                got.keys().collect::<Vec<_>>()
+            );
+            for (name, contents) in &expected {
+                assert_eq!(contents, &got[name], "{name}");
+            }
         }
 
         Ok(())
@@ -551,6 +555,9 @@ mod workbook_tests {
         workbook.add_worksheet_with_streaming()?;
 
         let result = workbook.add_worksheet_with_streaming();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        let result = workbook.add_worksheet_with_low_memory_streaming();
         assert!(matches!(result, Err(XlsxError::StreamingError(..))));
 
         // Check for errors after save_to_writer_finish().
