@@ -20,7 +20,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
 
     // Streaming worksheet.
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 0, 0, 0)?;
+    worksheet.set_used_range(0, 0, 0, 0)?;
     worksheet.write_number_with_format(0, 0, 123, &bold)?;
 
     // Standard in-memory worksheet, since only one streaming worksheet is

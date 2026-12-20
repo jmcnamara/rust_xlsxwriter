@@ -16,7 +16,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     workbook.save_to_writer_start(File::create(filename)?)?;
 
     let worksheet = workbook.add_worksheet_with_low_memory_streaming()?;
-    worksheet.set_dimensions(1, 1, 1, 3)?;
+    worksheet.set_used_range(1, 1, 1, 3)?;
 
     worksheet.set_paper_size(9);
 

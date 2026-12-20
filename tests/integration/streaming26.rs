@@ -16,7 +16,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     workbook.save_to_writer_start(File::create(filename)?)?;
 
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(1, 1, 6, 5)?;
+    worksheet.set_used_range(1, 1, 6, 5)?;
 
     let format = Format::new().set_align(FormatAlign::Center);
     worksheet.merge_range(1, 1, 5, 3, "", &format)?;

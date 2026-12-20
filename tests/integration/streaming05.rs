@@ -16,7 +16,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     workbook.save_to_writer_start(File::create(filename)?)?;
 
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 0, 7, 5)?;
+    worksheet.set_used_range(0, 0, 7, 5)?;
 
     let bold = Format::new().set_bold();
     let italic = Format::new().set_italic();

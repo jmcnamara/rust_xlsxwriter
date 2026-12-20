@@ -16,7 +16,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     workbook.save_to_writer_start(File::create(filename)?)?;
 
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 0, 2, 2)?;
+    worksheet.set_used_range(0, 0, 2, 2)?;
 
     worksheet.write_array_formula(0, 0, 2, 0, "=SUM(B1:C1*B2:C2)")?;
     worksheet.write_number(0, 1, 0)?;

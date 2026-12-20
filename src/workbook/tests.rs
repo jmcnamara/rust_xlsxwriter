@@ -752,29 +752,29 @@ mod workbook_tests {
         Ok(())
     }
 
-    // Test set_dimensions() for "streaming" worksheets.
+    // Test set_used_range() for "streaming" worksheets.
     #[test]
     #[cfg(feature = "streaming")]
-    fn test_streaming_set_dimensions() -> Result<(), XlsxError> {
+    fn test_streaming_set_used_range() -> Result<(), XlsxError> {
         let mut workbook = Workbook::new();
         workbook.save_to_writer_start(Vec::new())?;
         let worksheet = workbook.add_worksheet_with_streaming()?;
 
         // Check for errors in the range parameters.
-        let result = worksheet.set_dimensions(0, 0, 1_048_576, 0);
+        let result = worksheet.set_used_range(0, 0, 1_048_576, 0);
         assert!(matches!(result, Err(XlsxError::RowColumnLimitError)));
 
-        let result = worksheet.set_dimensions(2, 0, 1, 0);
+        let result = worksheet.set_used_range(2, 0, 1, 0);
         assert!(matches!(result, Err(XlsxError::RowColumnOrderError)));
 
         // Check that data outside the range isn't an error.
-        worksheet.set_dimensions(1, 1, 2, 2)?;
+        worksheet.set_used_range(1, 1, 2, 2)?;
         worksheet.write(1, 1, 1)?;
         worksheet.write(3, 3, 1)?;
 
         // Check that the range is ignored for non-streaming worksheets.
         let worksheet = workbook.add_worksheet();
-        worksheet.set_dimensions(0, 0, 0, 0)?;
+        worksheet.set_used_range(0, 0, 0, 0)?;
         worksheet.write(1, 1, 1)?;
 
         Ok(())

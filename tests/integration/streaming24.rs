@@ -16,7 +16,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     workbook.save_to_writer_start(File::create(filename)?)?;
 
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 0, 0, 0)?;
+    worksheet.set_used_range(0, 0, 0, 0)?;
 
     worksheet.write_url(0, 0, "https://www.rust-lang.org/")?;
 

@@ -15752,7 +15752,7 @@ impl Worksheet {
         Ok(self)
     }
 
-    /// Set the cell range dimensions of a "streaming" worksheet.
+    /// Set the used range of a "streaming" worksheet.
     ///
     /// For each worksheet in a workbook Excel stores the maximum and minimum
     /// cell range near the start of the worksheet file. The `rust_xlsxwriter`
@@ -15766,7 +15766,7 @@ impl Worksheet {
     /// specification. This works for Excel and the majority of file readers but
     /// may cause an issue for an application that expects it.
     ///
-    /// In order to work around this the `set_dimensions()` method allows you to
+    /// In order to work around this the `set_used_range()` method allows you to
     /// set the data range for the worksheet manually. This information can
     /// often be derived in advance from the size of the dataset to be written.
     ///
@@ -15791,7 +15791,7 @@ impl Worksheet {
     ///
     #[cfg(feature = "streaming")]
     #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
-    pub fn set_dimensions(
+    pub fn set_used_range(
         &mut self,
         first_row: RowNum,
         first_col: ColNum,
@@ -15799,11 +15799,11 @@ impl Worksheet {
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
         if !self.use_streaming {
-            eprintln!("Worksheet::set_dimensions() is only supported in 'streaming' mode.");
+            eprintln!("Worksheet::set_used_range() is only supported in 'streaming' mode.");
             return Ok(self);
         }
 
-        if self.check_streaming_mode("set_dimensions()") {
+        if self.check_streaming_mode("set_used_range()") {
             return Ok(self);
         }
 

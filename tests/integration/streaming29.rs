@@ -18,7 +18,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     let bold = Format::new().set_bold();
 
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 0, 4, 0)?;
+    worksheet.set_used_range(0, 0, 4, 0)?;
 
     worksheet.set_row_format(0, &bold)?;
     worksheet.set_row_format(1, &bold)?;

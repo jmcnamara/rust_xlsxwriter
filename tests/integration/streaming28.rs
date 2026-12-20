@@ -19,7 +19,7 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
 
     // Streaming worksheet.
     let worksheet = workbook.add_worksheet_with_streaming()?;
-    worksheet.set_dimensions(0, 1, 5, 5)?;
+    worksheet.set_used_range(0, 1, 5, 5)?;
     worksheet.write(0, 5, 123)?;
     worksheet.merge_range(1, 1, 5, 3, "", &format)?;
 
