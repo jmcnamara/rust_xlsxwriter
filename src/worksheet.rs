@@ -20555,10 +20555,9 @@ impl Worksheet {
             panic!("streaming worksheets require a stream writer");
         };
 
-        packager
-            .get_mut()
-            .expect("Mutex poisoned")
-            .write_streaming_data(self.writer.get_ref())?;
+        let streaming_packager = packager.get_mut().expect("Mutex poisoned");
+        streaming_packager.write_streaming_data(self.writer.get_ref())?;
+        streaming_packager.flush_streaming_data()?;
 
         xmlwriter::reset(&mut self.writer);
 

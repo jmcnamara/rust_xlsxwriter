@@ -86,7 +86,13 @@ pub struct Packager<W: Write> {
     zip: ZipWriter<StreamWriter<W>>,
     zip_options: SimpleFileOptions,
     zip_options_for_binary_files: SimpleFileOptions,
+    #[cfg(feature = "streaming")]
+    streaming_buffer: Vec<u8>,
 }
+
+// Buffer size for "streaming" worksheet data, used to buffer zip writes.
+#[cfg(feature = "streaming")]
+const STREAMING_BUFFER_SIZE: usize = 64 * 1024;
 
 impl<W: Write + Send> Packager<W> {
     // -----------------------------------------------------------------------
@@ -119,6 +125,8 @@ impl<W: Write + Send> Packager<W> {
             zip,
             zip_options,
             zip_options_for_binary_files,
+            #[cfg(feature = "streaming")]
+            streaming_buffer: vec![],
         }
     }
 
@@ -257,7 +265,22 @@ impl<W: Write + Send> Packager<W> {
     // Write data from a "streaming" worksheet to its worksheet file.
     #[cfg(feature = "streaming")]
     pub(crate) fn write_streaming_data(&mut self, data: &[u8]) -> std::io::Result<()> {
-        self.zip.write_all(data)
+        self.streaming_buffer.extend_from_slice(data);
+
+        if self.streaming_buffer.len() >= STREAMING_BUFFER_SIZE {
+            self.flush_streaming_data()?;
+        }
+
+        Ok(())
+    }
+
+    // Write any buffered "streaming" worksheet data to its worksheet file.
+    #[cfg(feature = "streaming")]
+    pub(crate) fn flush_streaming_data(&mut self) -> std::io::Result<()> {
+        let result = self.zip.write_all(&self.streaming_buffer);
+        self.streaming_buffer.clear();
+
+        result
     }
 
     // -----------------------------------------------------------------------
