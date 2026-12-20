@@ -397,15 +397,19 @@ mod workbook_tests {
         Ok(())
     }
 
-    // Test that a "streaming" worksheet creates the same xlsx file as a
-    // "constant memory" worksheet, and a "streaming low memory" worksheet the
-    // same as a "low memory" worksheet, apart from the <dimension> element.
-    // The workbook has standard worksheets and a chartsheet around the
-    // streaming worksheet, which has objects that require relationships.
+    // Test that "streaming" worksheets create the same xlsx file as "constant
+    // memory" worksheets, and "streaming low memory" worksheets the same as
+    // "low memory" worksheets, apart from the <dimension> element. The
+    // workbook has standard worksheets and a chartsheet around two streaming
+    // worksheets, which have objects that require relationships. The first
+    // streaming worksheet is finished before the workbook is prepared.
     #[test]
     #[cfg(all(feature = "streaming", feature = "constant_memory"))]
     fn test_streaming_matches_constant_memory() -> Result<(), XlsxError> {
-        use crate::{Chart, ChartType, Format, Image, Note, Table};
+        use crate::{
+            Chart, ChartType, Color, ConditionalFormatCell, ConditionalFormatCellRule, Format,
+            Image, Note, Table,
+        };
         use regex::Regex;
         use std::collections::BTreeMap;
         use std::io::{Read, Write};
@@ -472,6 +476,31 @@ mod workbook_tests {
                 worksheet.write(row, 0, "Total")?;
                 worksheet.write(row, 1, row)?;
             }
+
+            let conditional_format = ConditionalFormatCell::new()
+                .set_rule(ConditionalFormatCellRule::GreaterThan(10))
+                .set_format(Format::new().set_font_color(Color::Red));
+            worksheet.add_conditional_format(1, 1, 20, 1, &conditional_format)?;
+
+            // Add a second worksheet so that the previous streaming worksheet
+            // is finished before the workbook is prepared.
+            let worksheet = match (streaming, low_memory) {
+                (true, true) => workbook.add_worksheet_with_low_memory_streaming()?,
+                (true, false) => workbook.add_worksheet_with_streaming()?,
+                (false, true) => workbook.add_worksheet_with_low_memory()?,
+                (false, false) => workbook.add_worksheet_with_constant_memory()?,
+            };
+
+            worksheet.set_name("Data2")?;
+            worksheet.write(0, 0, "More data")?;
+            worksheet.write_url(1, 0, "https://crates.io")?;
+            worksheet.insert_note(2, 0, &Note::new("Another note"))?;
+
+            let conditional_format = ConditionalFormatCell::new()
+                .set_rule(ConditionalFormatCellRule::LessThan(10))
+                .set_format(Format::new().set_font_color(Color::Green));
+            worksheet.add_conditional_format(3, 0, 3, 0, &conditional_format)?;
+            worksheet.write(3, 0, 5)?;
 
             let chartsheet = workbook.add_chartsheet();
             chartsheet.insert_chart(0, 0, &chart)?;
@@ -552,13 +581,10 @@ mod workbook_tests {
         let result = workbook.save_to_buffer();
         assert!(matches!(result, Err(XlsxError::StreamingError(..))));
 
+        // Check that more than one streaming worksheet can be added.
         workbook.add_worksheet_with_streaming()?;
-
-        let result = workbook.add_worksheet_with_streaming();
-        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
-
-        let result = workbook.add_worksheet_with_low_memory_streaming();
-        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+        workbook.add_worksheet_with_streaming()?;
+        workbook.add_worksheet_with_low_memory_streaming()?;
 
         // Check for errors after save_to_writer_finish().
         workbook.save_to_writer_finish()?;
@@ -596,6 +622,112 @@ mod workbook_tests {
 
         let result = workbook.save_to_writer_finish();
         assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        // Check for an error when a finished streaming worksheet is removed.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        workbook.add_worksheet_with_streaming()?;
+        workbook.add_worksheet_with_streaming()?;
+
+        workbook.worksheets_mut().remove(0);
+
+        let result = workbook.save_to_writer_finish();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        // Check for an error when a streaming worksheet is moved before the
+        // next one is added.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        workbook.add_worksheet_with_streaming()?;
+        workbook.add_worksheet();
+
+        workbook.worksheets_mut().swap(0, 1);
+
+        let result = workbook.add_worksheet_with_streaming();
+        assert!(matches!(result, Err(XlsxError::StreamingError(..))));
+
+        Ok(())
+    }
+
+    // Test several "streaming" worksheets where the first is finished before
+    // the workbook is prepared.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_multiple_worksheets() -> Result<(), XlsxError> {
+        use crate::{Color, ConditionalFormatCell, ConditionalFormatCellRule, Format};
+        use std::io::{Read, Write};
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct SharedWriter(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for SharedWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let writer = SharedWriter(Arc::new(Mutex::new(vec![])));
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(writer.clone())?;
+
+        let red = Format::new().set_font_color(Color::Red);
+        let green = Format::new().set_font_color(Color::Green);
+
+        // A standard worksheet with a conditional format before the streaming
+        // worksheets, which is prepared after the first one is finished.
+        let worksheet = workbook.add_worksheet();
+        let conditional_format = ConditionalFormatCell::new()
+            .set_rule(ConditionalFormatCellRule::GreaterThan(1))
+            .set_format(&green);
+        worksheet.add_conditional_format(0, 0, 0, 0, &conditional_format)?;
+
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+        let conditional_format = ConditionalFormatCell::new()
+            .set_rule(ConditionalFormatCellRule::GreaterThan(1))
+            .set_format(&red);
+        worksheet.add_conditional_format(0, 0, 0, 0, &conditional_format)?;
+        worksheet.write(0, 0, "First")?;
+        worksheet.write(1, 0, "Second")?;
+
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+        worksheet.write(0, 0, "Other")?;
+
+        // Check that writes to the finished worksheet are ignored.
+        let worksheet = workbook.worksheet_from_index(1)?;
+        worksheet.write(5, 0, "Ignored")?;
+
+        workbook.save_to_writer_finish()?;
+
+        let data = writer.0.lock().unwrap().clone();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data))?;
+        let mut read_part = |name: &str| -> Result<String, XlsxError> {
+            let mut contents = String::new();
+            archive.by_name(name)?.read_to_string(&mut contents)?;
+            Ok(contents)
+        };
+
+        let sheet1 = read_part("xl/worksheets/sheet1.xml")?;
+        let sheet2 = read_part("xl/worksheets/sheet2.xml")?;
+        let sheet3 = read_part("xl/worksheets/sheet3.xml")?;
+        let styles = read_part("xl/styles.xml")?;
+
+        // Check for the conditional format indices of the finished worksheet,
+        // which are set before the earlier standard worksheet's.
+        assert!(sheet2.contains(r#"dxfId="0""#));
+        assert!(sheet1.contains(r#"dxfId="1""#));
+        let first_dxf = &styles[styles.find("<dxf>").unwrap()..];
+        assert!(first_dxf.starts_with(r#"<dxf><font><color rgb="FFFF0000"/>"#));
+
+        // Check for the data in each streaming worksheet.
+        assert!(sheet2.contains("Second"));
+        assert!(!sheet2.contains("Ignored"));
+        assert!(sheet3.contains("Other"));
 
         Ok(())
     }

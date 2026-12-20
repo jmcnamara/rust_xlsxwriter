@@ -1668,7 +1668,7 @@ pub struct Worksheet {
     write_ahead: BTreeMap<RowNum, BTreeMap<ColNum, CellType>>,
 
     #[cfg(feature = "streaming")]
-    has_preamble: bool,
+    has_streaming_head: bool,
 
     #[cfg(feature = "streaming")]
     pub(crate) streaming_file_index: usize,
@@ -1676,13 +1676,14 @@ pub struct Worksheet {
     #[cfg(feature = "streaming")]
     has_user_dimensions: bool,
 
-    // TODO: Temporary. See check_streaming_preamble().
     #[cfg(feature = "streaming")]
-    streaming_preamble: Vec<u8>,
+    streaming_head: Vec<u8>,
 
-    // TODO: Temporary. See check_streaming_preamble().
     #[cfg(feature = "streaming")]
-    streaming_preamble_dimensions: Option<CellRange>,
+    streaming_head_dimensions: Option<CellRange>,
+
+    #[cfg(feature = "streaming")]
+    streaming_tail: Vec<u8>,
 
     #[cfg(feature = "serde")]
     pub(crate) serializer_state: SerializerState,
@@ -1944,7 +1945,7 @@ impl Worksheet {
             write_ahead: BTreeMap::new(),
 
             #[cfg(feature = "streaming")]
-            has_preamble: false,
+            has_streaming_head: false,
 
             #[cfg(feature = "streaming")]
             streaming_file_index: 0,
@@ -1953,10 +1954,13 @@ impl Worksheet {
             has_user_dimensions: false,
 
             #[cfg(feature = "streaming")]
-            streaming_preamble: vec![],
+            streaming_head: vec![],
 
             #[cfg(feature = "streaming")]
-            streaming_preamble_dimensions: None,
+            streaming_head_dimensions: None,
+
+            #[cfg(feature = "streaming")]
+            streaming_tail: vec![],
 
             #[cfg(feature = "serde")]
             serializer_state: SerializerState::new(),
@@ -18112,6 +18116,11 @@ impl Worksheet {
             || self.header_footer_images[5].is_some()
     }
 
+    // Check if there are images, charts or shapes that require a drawing.
+    fn has_drawing_objects(&self) -> bool {
+        !self.images.is_empty() || !self.charts.is_empty() || !self.shapes.is_empty()
+    }
+
     // Convert header/footer long codes like "&[Page]" to the short codes like
     // "&P" that Excel stores. Also handle "&&" as a literal ampersand so
     // "&&[Page]" isn't converted.
@@ -18984,8 +18993,10 @@ impl Worksheet {
             self.write_ignored_errors();
         }
 
-        // Write the drawing element.
-        if !self.drawing.drawings.is_empty() {
+        // Write the drawing element. This is checked from the drawing objects
+        // instead of the prepared drawings since a "streaming" worksheet can
+        // be written before the drawings are prepared.
+        if self.has_drawing_objects() {
             self.write_drawing();
         }
 
@@ -20473,9 +20484,9 @@ impl Worksheet {
         // In "streaming" mode the XML before the cell data is written ahead of
         // the first row.
         #[cfg(feature = "streaming")]
-        if self.use_streaming && !self.has_preamble {
+        if self.use_streaming && !self.has_streaming_head {
             self.has_sheet_data = true;
-            self.write_preamble_when_streaming()?;
+            self.write_head_when_streaming()?;
         }
 
         let result = match self.row_writer.as_mut() {
@@ -20499,15 +20510,14 @@ impl Worksheet {
     // Write any XML data before the <sheetData> cell data section for a "streaming"
     // worksheet. After this call any methods that try to change it are ignored.
     #[cfg(feature = "streaming")]
-    fn write_preamble_when_streaming(&mut self) -> Result<(), XlsxError> {
-        self.has_preamble = true;
+    fn write_head_when_streaming(&mut self) -> Result<(), XlsxError> {
+        self.has_streaming_head = true;
 
         xmlwriter::reset(&mut self.writer);
         self.assemble_xml_file_start();
 
-        // TODO: Temporary. See check_streaming_preamble().
-        self.streaming_preamble.clone_from(self.writer.get_ref());
-        self.streaming_preamble_dimensions = Some(self.dimensions.clone());
+        self.streaming_head.clone_from(self.writer.get_ref());
+        self.streaming_head_dimensions = Some(self.dimensions.clone());
 
         let Some(RowWriter::Stream(packager)) = self.row_writer.as_mut() else {
             panic!("streaming worksheets require a stream writer");
@@ -20523,20 +20533,23 @@ impl Worksheet {
         Ok(())
     }
 
-    // Write any remaining rows and the XML after <sheetData> for a "streaming" worksheet.
+    // Write any remaining rows and the XML after <sheetData> for a "streaming"
+    // worksheet. After this call any further cell data is ignored.
     #[cfg(feature = "streaming")]
     pub(crate) fn finish_streaming(&mut self) -> Result<StreamingPackager, XlsxError> {
         self.flush_last_row()?;
 
-        if !self.has_preamble {
-            self.write_preamble_when_streaming()?;
+        if !self.has_streaming_head {
+            self.write_head_when_streaming()?;
         }
 
-        // TODO: Temporary. See check_streaming_preamble().
-        self.check_streaming_preamble();
+        // Ignore any later writes as if they were to previously written rows.
+        self.current_row = ROW_MAX;
 
         xmlwriter::reset(&mut self.writer);
         self.assemble_xml_file_end();
+
+        self.streaming_tail.clone_from(self.writer.get_ref());
 
         let Some(RowWriter::Stream(mut packager)) = self.row_writer.take() else {
             panic!("streaming worksheets require a stream writer");
@@ -20547,36 +20560,75 @@ impl Worksheet {
             .expect("Mutex poisoned")
             .write_streaming_data(self.writer.get_ref())?;
 
+        xmlwriter::reset(&mut self.writer);
+
         // Return the packager to write the rest of the xlsx file.
         Ok(*packager)
     }
 
-    // TODO: Temporary check, to be removed once the "streaming" implementation
-    // is complete. The preamble is written before the cell data and can't be
-    // changed after that. This function regenerates it at save time and warns
-    // if it is different.
+    // Check if a "streaming" worksheet has been finished and its data
+    // written, which happens when another "streaming" worksheet is added.
     #[cfg(feature = "streaming")]
-    fn check_streaming_preamble(&mut self) {
+    pub(crate) fn is_streaming_finished(&self) -> bool {
+        self.use_streaming && self.row_writer.is_none()
+    }
+
+    // Regenerate the XML after <sheetData> for a "streaming" worksheet that was
+    // finished before the save. The XML has already been written but it is
+    // regenerated after the workbook is prepared to set up the hyperlink
+    // relationships for the worksheet rels file. It is also compared with the
+    // written XML to warn about changes made after the worksheet was finished,
+    // which are ignored.
+    #[cfg(feature = "streaming")]
+    pub(crate) fn regenerate_streaming_tail(&mut self) {
+        xmlwriter::reset(&mut self.writer);
+        self.assemble_xml_file_end();
+
+        let is_unchanged = *self.writer.get_ref() == self.streaming_tail;
+        if !is_unchanged {
+            eprintln!(
+                "Worksheet '{}' was changed after its 'streaming' data was finished. \
+                 The change is ignored.",
+                self.name
+            );
+        }
+
+        // Fail in the crate tests so that any internal changes are caught.
+        #[cfg(test)]
+        assert!(is_unchanged, "streaming tail changed");
+
+        xmlwriter::reset(&mut self.writer);
+    }
+
+    // The XML head is written before the cell data and can't be changed after
+    // that. This function regenerates it at save time and warns about changes,
+    // which are ignored. The XML after the cell data of a worksheet that was
+    // finished before the save is checked in regenerate_streaming_tail().
+    #[cfg(feature = "streaming")]
+    pub(crate) fn check_streaming_head(&mut self) {
         let dimensions = self.dimensions.clone();
-        if let Some(preamble_dimensions) = self.streaming_preamble_dimensions.take() {
-            self.dimensions = preamble_dimensions;
+        if let Some(xml_head_dimensions) = self.streaming_head_dimensions.take() {
+            self.dimensions = xml_head_dimensions;
         }
 
         xmlwriter::reset(&mut self.writer);
         self.assemble_xml_file_start();
-        let is_unchanged = *self.writer.get_ref() == self.streaming_preamble;
+        let is_unchanged = *self.writer.get_ref() == self.streaming_head;
 
         xmlwriter::reset(&mut self.writer);
         self.dimensions = dimensions;
 
         if !is_unchanged {
             eprintln!(
-                "Worksheet '{}' was changed after the 'streaming' preamble was written.",
+                "Worksheet '{}' was changed after its 'streaming' data was started. \
+                 The change is ignored.",
                 self.name
             );
         }
 
-        debug_assert!(is_unchanged, "streaming preamble changed");
+        // Fail in the crate tests so that any internal changes are caught.
+        #[cfg(test)]
+        assert!(is_unchanged, "streaming XML head changed");
     }
 
     // Enable the x14 extensions for a feature that requires them. In
@@ -20584,14 +20636,14 @@ impl Worksheet {
     // element before the cell data, so they can't be enabled after that.
     fn enable_x14_extensions(&mut self) {
         #[cfg(feature = "streaming")]
-        if self.has_preamble {
+        if self.has_streaming_head {
             return;
         }
 
         self.use_x14_extensions = true;
     }
 
-    // Check, and warn, if a method that changes the worksheet XML "preamble"
+    // Check, and warn, if a method that changes the worksheet XML head data
     // before <sheetData> is called after a "streaming" worksheet has been
     // started since the change would be lost.
     #[cfg_attr(
@@ -20600,7 +20652,7 @@ impl Worksheet {
     )]
     fn check_streaming_mode(&self, method: &str) -> bool {
         #[cfg(feature = "streaming")]
-        if self.has_preamble {
+        if self.has_streaming_head {
             eprintln!(
                 "Worksheet::{method} must be called before writing cell data in 'streaming' mode."
             );

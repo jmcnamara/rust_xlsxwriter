@@ -381,6 +381,9 @@ pub struct Workbook {
 
     #[cfg(feature = "streaming")]
     streaming_packager: Option<StreamingPackager>,
+
+    #[cfg(feature = "streaming")]
+    num_streaming_worksheets: usize,
 }
 
 impl Default for Workbook {
@@ -483,6 +486,9 @@ impl Workbook {
 
             #[cfg(feature = "streaming")]
             streaming_packager: None,
+
+            #[cfg(feature = "streaming")]
+            num_streaming_worksheets: 0,
         }
     }
 
@@ -1552,12 +1558,17 @@ impl Workbook {
     /// [`Workbook::save_to_writer_start()`]. It has the same row by row
     /// restrictions as a "constant memory" worksheet, and methods that change
     /// the worksheet layout must be called before any cell data is written.
-    /// Only one streaming worksheet is supported per workbook.
+    ///
+    /// Adding another streaming worksheet finishes the previous one and
+    /// writes the rest of its data. Any further changes to the previous
+    /// worksheet are ignored.
     ///
     /// # Errors
     ///
     /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
-    ///   started, or a streaming worksheet has already been added.
+    ///   started, or a previous streaming worksheet has been moved or removed.
+    /// - [`XlsxError::IoError`] - An error when writing the previous streaming
+    ///   worksheet.
     /// - [`XlsxError::ZipError`] - An error when starting the worksheet file.
     ///
     #[cfg(feature = "streaming")]
@@ -1576,7 +1587,9 @@ impl Workbook {
     /// # Errors
     ///
     /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
-    ///   started, or a streaming worksheet has already been added.
+    ///   started, or a previous streaming worksheet has been moved or removed.
+    /// - [`XlsxError::IoError`] - An error when writing the previous streaming
+    ///   worksheet.
     /// - [`XlsxError::ZipError`] - An error when starting the worksheet file.
     ///
     #[cfg(feature = "streaming")]
@@ -1599,10 +1612,11 @@ impl Workbook {
             ));
         }
 
-        let Some(mut packager) = self.streaming_packager.take() else {
-            return Err(XlsxError::StreamingError(
-                "only one streaming worksheet is supported per workbook".to_string(),
-            ));
+        // The zip file entries are written one after another so any previous
+        // streaming worksheet is finished before the next one is started.
+        let mut packager = match self.streaming_packager.take() {
+            Some(packager) => packager,
+            None => self.finish_previous_streaming_worksheet()?,
         };
 
         // The worksheet file index is required to name xl/worksheets/sheetN.xml.
@@ -1622,6 +1636,7 @@ impl Workbook {
 
         worksheet.row_writer = Some(RowWriter::Stream(Box::new(packager)));
         worksheet.streaming_file_index = file_index;
+        self.num_streaming_worksheets += 1;
 
         worksheet.use_inline_strings = use_inline_strings;
         worksheet.use_constant_memory = true;
@@ -1656,7 +1671,7 @@ impl Workbook {
     /// # Errors
     ///
     /// - [`XlsxError::StreamingError`] - The streaming save hasn't been
-    ///   started, has already finished, or the streaming worksheet has been
+    ///   started, has already finished, or a streaming worksheet has been
     ///   moved or removed.
     /// - [`XlsxError::IoError`] - A file I/O error.
     /// - [`XlsxError::ZipError`] - An error when creating the xlsx file.
@@ -1673,40 +1688,94 @@ impl Workbook {
 
         self.streaming_state = StreamingState::Finished;
 
+        self.check_streaming_worksheet_order()?;
+
         let package_options = self.prepare_save()?;
 
-        // Get the packager back from a streaming worksheet after the data has
-        // been written.
-        let packager = match self.streaming_packager.take() {
-            Some(packager) => packager.into_inner().expect("Mutex poisoned"),
-            None => {
-                let file_index = self
-                    .worksheets
-                    .iter()
-                    .filter(|w| !w.is_chartsheet)
-                    .position(|w| w.use_streaming);
-
-                let Some(worksheet) = self.worksheets.iter_mut().find(|w| w.use_streaming) else {
-                    return Err(XlsxError::StreamingError(
-                        "the streaming worksheet has been removed from the workbook".to_string(),
-                    ));
-                };
-
-                if file_index.map(|i| i + 1) != Some(worksheet.streaming_file_index) {
-                    return Err(XlsxError::StreamingError(
-                        "the streaming worksheet has been moved in the workbook".to_string(),
-                    ));
-                }
-
-                worksheet
-                    .finish_streaming()?
-                    .into_inner()
-                    .expect("Mutex poisoned")
+        // Get the packager back from the last streaming worksheet after the
+        // data has been written. Worksheets that were finished earlier only
+        // need to regenerate their relationships.
+        let mut packager = self.streaming_packager.take();
+        for worksheet in &mut self.worksheets {
+            if !worksheet.use_streaming {
+                continue;
             }
+
+            if worksheet.is_streaming_finished() {
+                worksheet.regenerate_streaming_tail();
+            } else {
+                packager = Some(worksheet.finish_streaming()?);
+            }
+
+            worksheet.check_streaming_head();
+        }
+
+        let Some(packager) = packager else {
+            unreachable!("the packager is held by the workbook or a streaming worksheet");
         };
+
+        let packager = packager.into_inner().expect("Mutex poisoned");
 
         let mut writer = packager.assemble_file(self, &package_options)?;
         writer.flush()?;
+
+        Ok(())
+    }
+
+    // Finish the current "streaming" worksheet so that its data is written,
+    // and return the packager for the next one. Its conditional format
+    // indices are set here since they are written with the worksheet data,
+    // before the workbook is prepared.
+    #[cfg(feature = "streaming")]
+    fn finish_previous_streaming_worksheet(&mut self) -> Result<StreamingPackager, XlsxError> {
+        self.check_streaming_worksheet_order()?;
+
+        let Some(index) = self
+            .worksheets
+            .iter()
+            .position(|w| w.use_streaming && !w.is_streaming_finished())
+        else {
+            unreachable!("the packager is held by a streaming worksheet");
+        };
+
+        let formats = self.worksheets[index].dxf_formats.clone();
+        let indices: Vec<u32> = formats
+            .iter()
+            .map(|format| self.format_dxf_index(format))
+            .collect();
+
+        let worksheet = &mut self.worksheets[index];
+        worksheet.set_global_dxf_indices(&indices);
+
+        worksheet.finish_streaming()
+    }
+
+    // Check that the "streaming" worksheets haven't been removed or moved,
+    // since their xl/worksheets/sheetN.xml files have already been started.
+    #[cfg(feature = "streaming")]
+    fn check_streaming_worksheet_order(&self) -> Result<(), XlsxError> {
+        let streaming_worksheets: Vec<(usize, &Worksheet)> = self
+            .worksheets
+            .iter()
+            .filter(|w| !w.is_chartsheet)
+            .enumerate()
+            .filter(|(_, w)| w.use_streaming)
+            .collect();
+
+        if streaming_worksheets.len() != self.num_streaming_worksheets {
+            return Err(XlsxError::StreamingError(
+                "a streaming worksheet has been removed from the workbook".to_string(),
+            ));
+        }
+
+        for (index, worksheet) in streaming_worksheets {
+            if index + 1 != worksheet.streaming_file_index {
+                return Err(XlsxError::StreamingError(format!(
+                    "streaming worksheet '{}' has been moved in the workbook",
+                    worksheet.name
+                )));
+            }
+        }
 
         Ok(())
     }
