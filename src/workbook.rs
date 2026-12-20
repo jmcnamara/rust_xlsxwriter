@@ -1516,13 +1516,22 @@ impl Workbook {
     /// Start saving the workbook to a writer in "streaming" mode.
     ///
     /// Start a "streaming" save where the data of a worksheet added with
-    /// [`Workbook::add_worksheet_with_streaming()`] is written directly to the
-    /// writer as it is written to the worksheet. The save is completed with
-    /// [`Workbook::save_to_writer_finish()`].
+    /// [`Workbook::add_worksheet_with_streaming()`] is written to the writer as
+    /// it is added. This allows the file to be streamed to a consumer, such as
+    /// a web client, while it is being created. The save is completed with
+    /// [`Workbook::save_to_writer_finish()`]. See [Streaming
+    /// mode](../performance/index.html#streaming-mode) for more details.
+    ///
+    /// This method must be called before any streaming worksheets are added.
+    /// [`Workbook::use_zip_large_file()`] and [`Workbook::add_vba_project()`]
+    /// must be called before it, if they are required. The other save methods,
+    /// such as [`Workbook::save()`], can't be used with a streaming save.
     ///
     /// # Parameters
     ///
-    /// - `writer`: An object that implements the [`Write`] trait.
+    /// - `writer`: An object that implements the [`Write`] and [`Send`]
+    ///   traits, such as a [`File`]. The writer is owned by the
+    ///   workbook until the save is finished.
     ///
     /// # Errors
     ///
@@ -1562,6 +1571,11 @@ impl Workbook {
     /// Adding another streaming worksheet finishes the previous one and
     /// writes the rest of its data. Any further changes to the previous
     /// worksheet are ignored.
+    ///
+    /// See [Streaming mode](../performance/index.html#streaming-mode) for
+    /// more details and the
+    /// [restrictions](../performance/index.html#restrictions-when-using-streaming-mode)
+    /// when using streaming worksheets.
     ///
     /// # Errors
     ///
@@ -1665,8 +1679,15 @@ impl Workbook {
     /// Finish saving the workbook in "streaming" mode.
     ///
     /// This is the companion function to [`Workbook::save_to_writer_start()`].
-    /// It writes the remaining worksheet and workbook data to the writer and
-    /// flushes it to complete the xlsx file.
+    /// It finishes the last streaming worksheet, writes the remaining worksheet
+    /// and workbook data to the writer and flushes it to complete the xlsx
+    /// file.
+    ///
+    /// The streaming worksheet data has already been written when this method
+    /// is called, so if it returns an error, or isn't called, the output is
+    /// incomplete and should be discarded. The writer isn't returned. If it is
+    /// needed after the save, use a shared writer such as
+    /// `Arc<Mutex<Vec<u8>>>`.
     ///
     /// # Errors
     ///
@@ -2408,6 +2429,9 @@ impl Workbook {
     /// doesn’t have to be `vbaProject.bin`. Any suitable path/name for an
     /// existing VBA bin file will do.
     ///
+    /// Note, in "streaming" mode this method must be called before
+    /// `Workbook::save_to_writer_start()`.
+    ///
     /// # Parameters
     ///
     /// - `path`: A path to a `vbaProject.bin` file.
@@ -2502,6 +2526,9 @@ impl Workbook {
     /// large file mode by default if you anticipate that your application may
     /// generate files that exceed the 4GB limit. At least for Excel. Other
     /// applications may have issues if they don't support ZIP64 extensions.
+    ///
+    /// Note, in "streaming" mode this method must be called before
+    /// `Workbook::save_to_writer_start()`.
     ///
     /// [zip.rs]: https://crates.io/crates/zip
     /// [ZIP64]: https://en.wikipedia.org/wiki/ZIP_(file_format)#ZIP64

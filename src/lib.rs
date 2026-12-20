@@ -270,6 +270,10 @@
 //! - `constant_memory`: Keeps memory usage to a minimum when writing large
 //!   files. See [Constant Memory
 //!   Mode](performance/index.html#constant-memory-mode).
+//! - `streaming`: Writes worksheet data to the output file, or other writer, as
+//!   it is added. This allows the file to be streamed to a consumer, such as a
+//!   web client, while it is being created. See [Streaming
+//!   Mode](performance/index.html#streaming-mode).
 //! - `enhanced_autofit`: Adds support for autofitting formatted numbers and
 //!   dates via the [`ssfmt`](https://crates.io/crates/ssfmt) crate.
 //! - `serde`: Adds support for Serde serialization.

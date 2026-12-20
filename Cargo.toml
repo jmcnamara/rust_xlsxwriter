@@ -59,9 +59,9 @@ jiff = ["dep:jiff"]
 # to a minimum when writing large files.
 constant_memory = ["dep:tempfile"]
 
-# `streaming`: Enable "streaming" mode where the worksheet data is written
-# directly to the output xlsx file. This keeps memory usage to a minimum without
-# the need for a temporary file.
+# Enable "streaming" mode where the worksheet data is written to the output
+# file, or other writer, as it is added. This allows the file to be streamed to
+# a consumer, such as a web client, while it is being created.
 streaming = []
 
 # `enhanced_autofit`: This features provides autofit support for formatted
@@ -422,6 +422,20 @@ required-features = ["constant_memory"]
 name = "doc_workbook_set_tempdir"
 path = "examples/doc_workbook_set_tempdir.rs"
 required-features = ["constant_memory"]
+
+
+#
+# Examples to run only when `streaming` is enabled.
+#
+[[example]]
+name = "app_streaming"
+path = "examples/app_streaming.rs"
+required-features = ["streaming"]
+
+[[example]]
+name = "app_streaming_multiple"
+path = "examples/app_streaming_multiple.rs"
+required-features = ["streaming"]
 
 
 # Workaround to display feature specific docs.

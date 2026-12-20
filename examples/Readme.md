@@ -271,6 +271,18 @@ documentation and generally show how an individual function works.
   This example shows the majority of the properties that can applied to
   sparklines.
 
+* `app_streaming_multiple.rs` - An example of writing two large worksheets
+  in "streaming" mode, and a standard "in memory" worksheet. The streamed
+  worksheets can be read by a consumer, such as a web client, while they
+  are being created. The "in memory" worksheet is written after the
+  streaming worksheets are finished, but since it is small it will be
+  effectively streamed as well.
+
+* `app_streaming.rs` - An example of writing a large worksheet in
+  "streaming" mode. The worksheet cell data is written to the output file
+  as it is added. This allows the file to be streamed to a consumer, such
+  as a web client, which can read the file while it is being created.
+
 * `app_table_of_contents.rs` - This is an example of creating a "Table of
   Contents" worksheet with links to other worksheets in the workbook.
 

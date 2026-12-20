@@ -12,6 +12,10 @@ Contents:
   - [Constant memory mode](#constant-memory-mode)
     - [Enabling "constant memory" mode](#enabling-constant-memory-mode)
     - [Restrictions when using "constant memory" mode](#restrictions-when-using-constant-memory-mode)
+  - [Streaming mode](#streaming-mode)
+    - [Enabling "streaming" mode](#enabling-streaming-mode)
+    - [Restrictions when using "streaming" mode](#restrictions-when-using-streaming-mode)
+    - [Streaming in wasm and web applications](#streaming-in-wasm-and-web-applications)
   - [Zip compression level](#zip-compression-level)
   - [ZMIJ - faster floating-point conversion](#zmij---faster-floating-point-conversion)
   - [Performance testing](#performance-testing)
@@ -208,6 +212,200 @@ There are some limitations and restrictions when using "constant memory" mode.
   the header row isn't retained in memory.
 
 [tempfile]: https://crates.io/crates/tempfile
+
+
+## Streaming mode
+
+"Streaming" mode is a variant of "constant memory" mode where the worksheet data
+is written to the output file, or other writer, as it is added, so memory usage
+stays low. Unlike "constant memory" mode, it doesn't use a temporary file.
+Instead it uses the `zip.rs` crate's streaming writer, so the output only needs
+to implement `Write` and not `Seek`. This means the file can be sent to a
+consumer, such as a web client, while it is being created. For example, the
+writer could be an HTTP response body or a JavaScript `ReadableStream` in wasm.
+The lack of a temp file also makes this mode suitable for wasm applications.
+
+The "streaming" mode has additional limitations to "constant memory" mode which
+are explained in detail below, but the main one to be aware of is that worksheet
+configuration must be down before any cell data is written.
+
+The table below summarizes the variants of the different modes:
+
+| Mode                  | Method                                       | Temp file | Strings |
+|-----------------------|----------------------------------------------|-----------|---------|
+| Constant memory       | `add_worksheet_with_constant_memory()`       | Yes       | Inline  |
+| Low memory            | `add_worksheet_with_low_memory()`            | Yes       | Shared  |
+| Streaming             | `add_worksheet_with_streaming()`             | No        | Inline  |
+| Low memory streaming  | `add_worksheet_with_low_memory_streaming()`  | No        | Shared  |
+
+"Inline" strings are written in the worksheet data, which keeps memory usage
+constant. "Shared" strings are stored once in the workbook shared string table,
+which uses more memory but gives smaller files when there are a lot of repeated
+strings.
+
+### Enabling "streaming" mode
+
+To enable "streaming" mode, you need to add `rust_xlsxwriter` to your project
+with the `streaming` feature enabled. It doesn't require the `constant_memory`
+feature.
+
+```bash
+cargo add rust_xlsxwriter -F streaming
+```
+
+A "streaming" save is started with `Workbook::save_to_writer_start()`, before
+any streaming worksheets are added, and completed with
+`Workbook::save_to_writer_finish()`. In between, you should fist set any
+required worksheet settings and then write the data:
+
+```ignore
+# // This code is available in examples/app_streaming.rs
+#
+use rust_xlsxwriter::{Format, Workbook, XlsxError};
+use std::fs::File;
+
+fn main() -> Result<(), XlsxError> {
+    let mut workbook = Workbook::new();
+    let bold = Format::new().set_bold();
+
+    // Start the streaming save to the output file.
+    workbook.save_to_writer_start(File::create("streaming.xlsx")?)?;
+
+    let worksheet = workbook.add_worksheet_with_streaming()?;
+
+    // Worksheet configuration should be done before writing any cell data.
+    worksheet.set_column_width(0, 12)?;
+    worksheet.set_freeze_panes(1, 0)?;
+
+    // Write a header and some largish sample data.
+    worksheet.write_row_with_format(0, 0, ["Id", "Amount"], &bold)?;
+    for row in 1..100_000 {
+        worksheet.write(row, 0, row)?;
+        worksheet.write(row, 1, row * 2)?;
+    }
+
+    // Finish the streaming save and write the rest of the file.
+    workbook.save_to_writer_finish()?;
+
+    Ok(())
+}
+```
+
+The output file looks like the following:
+
+<img src="https://rustxlsxwriter.github.io/images/app_streaming.png">
+
+A workbook can have more than one "streaming" worksheet. Since the files in the
+xlsx zip container are written one after another, adding a new streaming
+worksheet finishes the previous one and writes the rest of its data. Standard
+worksheets and chartsheets can also be added and are written when the save is
+finished. Note in the example below that the order of the worksheets in the
+workbook is their creation order even though the streaming worksheets are
+added/sent first.
+
+```ignore
+# // This code is available in examples/app_streaming_multiple.rs
+#
+use rust_xlsxwriter::{Format, Workbook, XlsxError};
+use std::fs::File;
+
+fn main() -> Result<(), XlsxError> {
+    let mut workbook = Workbook::new();
+    let bold = Format::new().set_bold();
+
+    // Start the streaming save to the output file.
+    workbook.save_to_writer_start(File::create("streaming_multiple.xlsx")?)?;
+
+    // Standard worksheets are written when the save is finished.
+    let summary = workbook.add_worksheet();
+    summary.set_name("Summary")?;
+    summary.set_column_width(0, 14)?;
+    summary.write(0, 0, "Number of rows:")?;
+    summary.write(0, 1, 10_000)?;
+
+    // These streaming worksheets will be sent to the consumer as they are
+    // created. However, they will appear in the workbook in the order they
+    // are added. So the "Summary" worksheet above will still appear first.
+    for name in ["North", "South"] {
+        // Adding a new streaming worksheet finishes the previous streaming worksheet.
+        let worksheet = workbook.add_worksheet_with_streaming()?;
+        worksheet.set_name(name)?;
+
+        // Worksheet configuration should be done before writing any cell data.
+        worksheet.set_column_width(0, 12)?;
+        worksheet.set_freeze_panes(1, 0)?;
+
+        // Write a header and some largish sample data.
+        worksheet.write_row_with_format(0, 0, ["Id", "Amount"], &bold)?;
+        for row in 1..=10_000 {
+            worksheet.write(row, 0, row)?;
+            worksheet.write(row, 1, row * 2)?;
+        }
+    }
+
+    // Finish the streaming save and write the rest of the file.
+    workbook.save_to_writer_finish()?;
+
+    Ok(())
+}
+```
+
+The output file looks like the following:
+
+<img src="https://rustxlsxwriter.github.io/images/app_streaming_multiple.png">
+
+### Restrictions when using "streaming" mode
+
+"Streaming" worksheets have the same restrictions as "constant memory"
+worksheets, see above, apart from the temp file. In addition:
+
+- Worksheet settings that are stored before the cell data in the xlsx file
+  must be made before the first row is written. These include column widths
+  and formats, freeze panes, zoom, tab color and outline settings. The
+  documentation for each of these methods has a note about this. If they are
+  called after the first row is written they are ignored with a warning.
+- Changes to a streaming worksheet after it is finished, by adding another
+  streaming worksheet, are ignored with a warning.
+- A streaming worksheet can't be the active or selected worksheet, so
+  `set_active()` and `set_selected()` are ignored with a warning.
+- The worksheet used range, the `<dimension>` element, isn't known in advance so
+  it isn't written. This is optional in the file format according to the spec
+  and it is ignored by Excel, but some xlsx file readers use it to get the size
+  of the worksheet. It can be set manually with `Worksheet::set_used_range()`.
+- `Worksheet::autofit()` isn't supported. It needs the cell data to calculate
+  the column widths, but in "streaming" mode the widths must be set before the
+  data is written. If it is called after the first row is written it is ignored
+  with a warning. Use `Worksheet::set_column_width()` to set the widths instead.
+- `Worksheet::embed_image()` isn't supported.
+- `Workbook::use_zip_large_file()` and `Workbook::add_vba_project()` must be
+  called before `Workbook::save_to_writer_start()`.
+- Streaming worksheets must be added with the workbook, so there isn't a
+  `new_worksheet_with_streaming()` equivalent of
+  `new_worksheet_with_constant_memory()`.
+- The data is written as it is added, so if `Workbook::save_to_writer_finish()`
+  returns an error, or isn't called, the output is incomplete and should be
+  discarded.
+- `Workbook::save_to_writer_finish()` doesn't return the writer. If you need
+  it after the save, use a shared writer such as `Arc<Mutex<Vec<u8>>>`.
+
+### Streaming in wasm and web applications
+
+In a wasm or web application, such as a Cloudflare Worker, the xlsx file can be
+returned as a streamed response from a writer that sends each chunk of data to a
+JavaScript `ReadableStream`. To keep the memory usage low the rows should be
+written in batches from the stream's `pull()` callback, which the runtime only
+calls when the stream queue has room. If all the rows are written in one loop
+the chunks are queued in JavaScript until the loop finishes, and the whole file
+is held in memory.
+
+As an example, a worksheet of 1 million rows by 10 columns, with a file size of
+52.6MB, used the following peak memory in the `workerd` runtime when written in
+batches of 1,000 rows:
+
+| Mode                         | JS heap | Array Buffers | wasm     |
+|------------------------------|--------:|--------------:|---------:|
+| Streaming, streamed response | 15.3MB  | 4.9MB         | 2.1MB    |
+| Standard, `save_to_buffer()` | 1.2MB   | 56.5MB        | 1594.6MB |
 
 
 ## Zip compression level

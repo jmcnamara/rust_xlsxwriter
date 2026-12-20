@@ -248,8 +248,9 @@ pub enum XlsxError {
 
     /// An error that is raised when the "streaming" save methods or worksheets
     /// are used out of order, such as adding a streaming worksheet before calling
-    /// [`Workbook::save_to_writer_start()`](crate::Workbook::save_to_writer_start).
-    /// This requires the `streaming` feature to be enabled.
+    /// [`Workbook::save_to_writer_start()`](crate::Workbook::save_to_writer_start),
+    /// or when a streaming worksheet has been moved or removed from the
+    /// workbook. This requires the `streaming` feature to be enabled.
     #[cfg(feature = "streaming")]
     #[cfg_attr(docsrs, doc(cfg(feature = "streaming")))]
     StreamingError(String),

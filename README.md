@@ -148,6 +148,7 @@ See the [Performance] docs for more details.
 
 [Performance]: https://docs.rs/rust_xlsxwriter/latest/rust_xlsxwriter/performance/index.html
 [Constant Memory Mode]: https://docs.rs/rust_xlsxwriter/latest/rust_xlsxwriter/performance/index.html#constant-memory-mode
+[Streaming Mode]: https://docs.rs/rust_xlsxwriter/latest/rust_xlsxwriter/performance/index.html#streaming-mode
 
 
 ## Crate Features
@@ -172,6 +173,9 @@ These are all off by default.
 
 - `constant_memory`: Keeps memory usage to a minimum when writing large files.
   See [Constant Memory Mode].
+- `streaming`: Writes worksheet data to the output file, or other writer, as it
+  is added. This allows the file to be streamed to a consumer, such as a web
+  client, while it is being created. See [Streaming Mode].
 - `enhanced_autofit`: Adds support for autofitting formatted numbers and dates
   via the `ssfmt` crate.
 - `serde`: Adds support for Serde serialization.
@@ -203,9 +207,9 @@ cargo add rust_xlsxwriter -F constant_memory
 
 Recent changes:
 
+- Added file "streaming" mode.
 - Added Custom UI/Ribbon support.
 - Added Pivot Table support.
-- Performance improvements.
 
 See the full [Release Notes and Changelog].
 

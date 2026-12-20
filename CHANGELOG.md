@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.107.0] - Unreleased
 
+### Added
+
+- Added "streaming" mode where worksheet data is written to the output file, or
+  other writer, as it is added, without a temporary file. This allows the file
+  to be streamed to a consumer, such as a web client, while it is being
+  created. See `Workbook::add_worksheet_with_streaming()`, the [Streaming mode]
+  docs and [Feature Request #246].
+
+  [Streaming mode]: crate::performance#streaming-mode
+  [Feature Request #246]: https://github.com/jmcnamara/rust_xlsxwriter/issues/246
+
 ### Fixed
 
 - Fixed [`Worksheet::group_rows_collapsed()`] and
