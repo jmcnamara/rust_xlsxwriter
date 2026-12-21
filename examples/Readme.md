@@ -271,6 +271,24 @@ documentation and generally show how an individual function works.
   This example shows the majority of the properties that can applied to
   sparklines.
 
+* `app_streaming_autofit.rs` - An example of autofitting the columns of a
+  worksheet in "streaming" mode. The standard `Worksheet::autofit()` method
+  doesn't work in "streaming" mode because the column widths need to be set
+  before the data is written and the data is required to calculate the
+  widths. A chicken-and-egg problem. As a workaround the column widths can
+  be calculated manually from the data before it is written and set using
+  the `Worksheet::set_column_autofit_width()` method. Different types of
+  calculations are shown below for different types of data but the main
+  calculation is done with the `cell_autofit_width()` function. An added
+  complication is that numbers and dates may have number formats applied to
+  them and this needs to be taken into account when calculating the widths.
+  A more robust solution to this would be to use the `ssfmt` crate. Note:
+  if you have several thousand rows of data, calculating the widths for all
+  the cells may be slow or you may not have all the data in memory. Instead
+  you could calculate the widths for just the first 200 rows since that is
+  generally all that is visible in the worksheet and should contain
+  representative data.
+
 * `app_streaming_multiple.rs` - An example of writing two large worksheets
   in "streaming" mode, and a standard "in memory" worksheet. The streamed
   worksheets can be read by a consumer, such as a web client, while they

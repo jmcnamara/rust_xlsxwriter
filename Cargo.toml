@@ -433,6 +433,11 @@ path = "examples/app_streaming.rs"
 required-features = ["streaming"]
 
 [[example]]
+name = "app_streaming_autofit"
+path = "examples/app_streaming_autofit.rs"
+required-features = ["streaming"]
+
+[[example]]
 name = "app_streaming_multiple"
 path = "examples/app_streaming_multiple.rs"
 required-features = ["streaming"]
