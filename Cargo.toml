@@ -34,7 +34,7 @@ rust_xlsxwriter_derive = {optional = true, version = "0.2"}
 [dev-dependencies]
 regex = "1.12"
 pretty_assertions = "1.4"
-criterion = "0.5"
+criterion = "0.8"
 
 [[bench]]
 name = "float_formatting"

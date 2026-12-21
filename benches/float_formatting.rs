@@ -23,8 +23,9 @@
 //! cargo bench --bench float_formatting --features zmij
 //! ```
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use rust_xlsxwriter::{Workbook, Worksheet, XlsxError};
+use std::hint::black_box;
 use std::io::Cursor;
 
 /// Benchmark writing numbers to a worksheet and saving to disk.

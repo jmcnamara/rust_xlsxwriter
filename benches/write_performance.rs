@@ -30,8 +30,9 @@
 //! BENCH_LOW_MEMORY=1 cargo bench --bench write_performance --features constant_memory -- --baseline default
 //! ```
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use rust_xlsxwriter::{Workbook, Worksheet, XlsxError};
+use std::hint::black_box;
 
 // All configurations use a fixed column count and vary the row count.
 const COLS: u16 = 50;
