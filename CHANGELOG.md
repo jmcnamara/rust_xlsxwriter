@@ -5,7 +5,7 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.107.0] - Unreleased
+## [0.107.0] - 2026-12-21
 
 ### Added
 
@@ -27,7 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fixed [`Worksheet::group_rows_collapsed()`] and
   [`Worksheet::group_columns_collapsed()`] to allow groups that end at the
-  last row or column. See [Issue #244].
+  last row or column, and to only set the collapsed property on the summary
+  row or column, like Excel. See [Issue #244].
 
   [Issue #244]: https://github.com/jmcnamara/rust_xlsxwriter/issues/244
 
@@ -36,23 +37,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #245]: https://github.com/jmcnamara/rust_xlsxwriter/issues/245
 
-- Fixed [`Worksheet::group_rows_collapsed()`] and
-  [`Worksheet::group_columns_collapsed()`] to only set the collapsed property
-  on the summary row or column, like Excel. See [Issue #244].
-
 - Fixed [`Chart::push_series()`] to keep the marker and line set on the series
   instead of replacing them with the chart type defaults. See [Issue #247].
 
   [Issue #247]: https://github.com/jmcnamara/rust_xlsxwriter/issues/247
 
+- Fixed [`Worksheet::embed_image()`] in "constant memory" mode, where it
+  previously panicked. It is now also supported in "streaming" mode.
+
+- Fixed formulas with a function name in a quoted sheet name, such as
+  `='GROUPBY(2026)'!A1`, where the function name was given an `_xlfn.` prefix.
+  See [XlsxWriter Issue #1244].
+
+  [XlsxWriter Issue #1244]: https://github.com/jmcnamara/XlsxWriter/issues/1244
+
 - Modified "constant memory" and "low memory" worksheets to return an
   [`XlsxError::IoError`] instead of panicking in the rare case a write to the
-  temporary file fails. Pre-work for [Feature #246].
-
-  [Feature #246]: https://github.com/jmcnamara/rust_xlsxwriter/issues/246
+  temporary file fails. Pre-work for [Feature Request #246].
 
 
-## [0.106.0] - Unreleased
+## [0.106.0] - 2026-12-13
 
 ### Added
 
