@@ -388,6 +388,39 @@ fn test_parse_function_escapes() {
             r#"_xlfn.REGEXTEST(A1,"[0-9]+")"#,
             false,
         ),
+        // Check for function names in quoted sheet names.
+        ("'GROUPBY(2026)'!A1", "'GROUPBY(2026)'!A1", false),
+        (
+            "'GROUPBY(2026)'!A1+SORT(A1)",
+            "'GROUPBY(2026)'!A1+_xlfn._xlws.SORT(A1)",
+            true,
+        ),
+        (
+            "SUM('It''s SORT(1)'!A1:A3)",
+            "SUM('It''s SORT(1)'!A1:A3)",
+            false,
+        ),
+        (
+            r#"'a"b'!A1+SORT(B1:B2)"#,
+            r#"'a"b'!A1+_xlfn._xlws.SORT(B1:B2)"#,
+            true,
+        ),
+        (
+            r#""It's SORT(1)"&SORT(A1)"#,
+            r#""It's SORT(1)"&_xlfn._xlws.SORT(A1)"#,
+            true,
+        ),
+        // Check for function names in quoted sheet names with user escapes.
+        (
+            "'GROUPBY(2026)'!A1+_xlfn.CONCAT(A1)",
+            "'GROUPBY(2026)'!A1+_xlfn.CONCAT(A1)",
+            false,
+        ),
+        (
+            "_xlfn.UNIQUE(A1:A2)+'GROUPBY(2026)'!A1",
+            "_xlfn.UNIQUE(A1:A2)+'GROUPBY(2026)'!A1",
+            true,
+        ),
     ];
 
     for &(input_string, expected_formula, expected_dynamic) in &formula_strings {

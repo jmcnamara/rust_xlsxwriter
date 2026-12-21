@@ -901,24 +901,30 @@ impl Formula {
     }
 
     // Prefix any "future" functions in a formula with "_xlfn.". We parse the
-    // string to avoid replacements in string literal within the formula.
+    // string to avoid replacements in string literals and quoted sheet names
+    // within the formula.
     fn escape_formula(formula: &str) -> (String, bool) {
         let mut start_position = 0;
         let mut in_function = false;
+        let mut in_sheet_name = false;
         let mut in_string_literal = false;
         let mut has_dynamic_function = false;
         let mut escaped_formula = String::with_capacity(formula.len());
 
         for (current_position, char) in formula.char_indices() {
-            // Match the start/end of string literals. We track these to avoid
-            // escaping function names in strings. In Excel a double quote in a
-            // string literal is doubled, so this will also match escapes.
-            if char == '"' {
+            // Match the start/end of string literals and quoted sheet names. We
+            // track these to avoid escaping function names in them, such as
+            // 'GROUPBY(2026)'!A1. In Excel a double quote in a string literal,
+            // or a single quote in a sheet name, is doubled, so this will also
+            // match escapes.
+            if char == '"' && !in_sheet_name {
                 in_string_literal = !in_string_literal;
+            } else if char == '\'' && !in_string_literal {
+                in_sheet_name = !in_sheet_name;
             }
 
-            // Copy the string literal.
-            if in_string_literal {
+            // Copy the string literal or sheet name.
+            if in_string_literal || in_sheet_name {
                 escaped_formula.push(char);
                 continue;
             }
@@ -980,19 +986,23 @@ impl Formula {
     fn copy_escaped_formula(formula: &str) -> (String, bool) {
         let mut start_position = 0;
         let mut in_function = false;
+        let mut in_sheet_name = false;
         let mut in_string_literal = false;
         let mut has_dynamic_function = false;
 
         for (current_position, char) in formula.char_indices() {
-            // Match the start/end of string literals. We track these to avoid
-            // matching function names in strings. In Excel a double quote in a
-            // string literal is doubled, so this will also match escapes.
-            if char == '"' {
+            // Match the start/end of string literals and quoted sheet names. We
+            // track these to avoid matching function names in them. In Excel a
+            // double quote in a string literal, or a single quote in a sheet
+            // name, is doubled, so this will also match escapes.
+            if char == '"' && !in_sheet_name {
                 in_string_literal = !in_string_literal;
+            } else if char == '\'' && !in_string_literal {
+                in_sheet_name = !in_sheet_name;
             }
 
-            // Ignore the string literal.
-            if in_string_literal {
+            // Ignore the string literal or sheet name.
+            if in_string_literal || in_sheet_name {
                 continue;
             }
 
