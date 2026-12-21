@@ -704,7 +704,7 @@ impl FilterCondition {
         } else if self.custom2.is_none() {
             self.custom2 = Some(value.new_filter_data(criteria));
         } else {
-            eprintln!("Excel only allows 2 custom filter conditions.");
+            warn_or_log!("Excel only allows 2 custom filter conditions.");
         }
 
         self.is_list_filter = false;

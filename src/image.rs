@@ -615,7 +615,7 @@ impl Image {
     pub fn set_alt_text(mut self, alt_text: impl Into<String>) -> Image {
         let alt_text = alt_text.into();
         if utf16_len(&alt_text) > 255 {
-            eprintln!("Alternative text is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Alternative text is greater than Excel's limit of 255 characters.");
             return self;
         }
 

@@ -20,6 +20,7 @@ zip = {version = "9.0", default-features = false, features = ["deflate"]}
 ryu = {optional = true, version = "1.0"}
 zmij = {optional = true, version = "1.0"}
 jiff = {optional = true, version = "1.0", default-features = false, features = []}
+log = {optional = true, version = "0.4"}
 serde = {optional = true, version = "1.0", features = ["derive"]}
 ssfmt = {optional = true, version = "0.1"}
 chrono = {optional = true, version = "0.4", default-features = false, features = ["clock", "wasmbind", "serde"]}
@@ -78,6 +79,10 @@ serde = ["dep:serde", "dep:rust_xlsxwriter_derive"]
 
 # `wasm`: Enables wasm/JavaScript compilation. See also `wasm-xlsxwriter`.
 wasm = ["js-sys", "wasm-bindgen"]
+
+# `log`: Sends warnings to the `log` crate via `log::warn!()` instead of
+# writing them to stderr.
+log = ["dep:log"]
 
 # `rust_decimal`: Adds support for writing the `rust_decimal` `Decimal` type with
 # `Worksheet::write()`, provided it can be represented by f64.

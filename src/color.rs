@@ -470,7 +470,7 @@ impl Color {
         match self {
             Color::RGB(color) => {
                 if color > 0xFFFFFF {
-                    eprintln!(
+                    warn_or_log!(
                         "RGB color '{color:#X}' must be in the the range 0x000000 - 0xFFFFFF."
                     );
                     return false;
@@ -479,11 +479,11 @@ impl Color {
             }
             Color::Theme(color, shade) => {
                 if color > 9 {
-                    eprintln!("Theme color '{color}' must be in the the range 0 - 9.");
+                    warn_or_log!("Theme color '{color}' must be in the the range 0 - 9.");
                     return false;
                 }
                 if shade > 5 {
-                    eprintln!("Theme shade '{shade}' must be in the the range 0 - 5.");
+                    warn_or_log!("Theme shade '{shade}' must be in the the range 0 - 5.");
                     return false;
                 }
                 true
@@ -517,7 +517,7 @@ impl From<&str> for Color {
         match color {
             Ok(color) => Color::RGB(color),
             Err(_) => {
-                eprintln!("Error parsing '{value}' to RGB color.");
+                warn_or_log!("Error parsing '{value}' to RGB color.");
                 Color::Default
             }
         }

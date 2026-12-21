@@ -584,7 +584,7 @@ impl Shape {
     pub fn set_alt_text(mut self, alt_text: impl Into<String>) -> Shape {
         let alt_text = alt_text.into();
         if utf16_len(&alt_text) > 255 {
-            eprintln!("Alternative text is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Alternative text is greater than Excel's limit of 255 characters.");
             return self;
         }
 
@@ -1934,7 +1934,7 @@ impl ShapeGradientFill {
         if (2..=10).contains(&valid_gradient_stops.len()) {
             self.gradient_stops = valid_gradient_stops;
         } else {
-            eprintln!("Gradient stops must contain between 2 and 10 valid entries.");
+            warn_or_log!("Gradient stops must contain between 2 and 10 valid entries.");
         }
 
         self
@@ -1951,7 +1951,7 @@ impl ShapeGradientFill {
         if (0..360).contains(&angle) {
             self.angle = angle;
         } else {
-            eprintln!("Gradient angle '{angle}' must be in the Excel range 0 <= angle < 360");
+            warn_or_log!("Gradient angle '{angle}' must be in the Excel range 0 <= angle < 360");
         }
         self
     }
@@ -2059,10 +2059,10 @@ impl ShapeGradientStop {
         // Check and warn but don't raise error since this is too deeply nested.
         // It will be rechecked and rejected at use.
         if !color.is_valid() {
-            eprintln!("Gradient stop color isn't valid.");
+            warn_or_log!("Gradient stop color isn't valid.");
         }
         if !(0..=100).contains(&position) {
-            eprintln!("Gradient stop '{position}' outside Excel range: 0 <= position <= 100.");
+            warn_or_log!("Gradient stop '{position}' outside Excel range: 0 <= position <= 100.");
         }
 
         ShapeGradientStop { color, position }

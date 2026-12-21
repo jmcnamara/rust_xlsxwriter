@@ -3554,7 +3554,7 @@ impl ConditionalFormat2ColorScale {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -3603,7 +3603,7 @@ impl ConditionalFormat2ColorScale {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -4015,7 +4015,7 @@ impl ConditionalFormat3ColorScale {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -4064,7 +4064,7 @@ impl ConditionalFormat3ColorScale {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -4113,7 +4113,7 @@ impl ConditionalFormat3ColorScale {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -4547,7 +4547,7 @@ impl ConditionalFormatDataBar {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -4594,7 +4594,7 @@ impl ConditionalFormatDataBar {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -6381,7 +6381,7 @@ impl ConditionalFormatCustomIcon {
         {
             if let Ok(num) = value.value.parse::<f64>() {
                 if !(0.0..=100.0).contains(&num) {
-                    eprintln!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
                     return self;
                 }
             }
@@ -6496,7 +6496,9 @@ impl ConditionalFormatCustomIcon {
             | ConditionalFormatIconType::ThreeSymbolsCircled
             | ConditionalFormatIconType::ThreeSymbols => {
                 if index >= 3 {
-                    eprintln!("Found '{index}' index. Three symbol Icon Sets have indexes of 0-2.");
+                    warn_or_log!(
+                        "Found '{index}' index. Three symbol Icon Sets have indexes of 0-2."
+                    );
                     return self;
                 }
             }
@@ -6506,7 +6508,9 @@ impl ConditionalFormatCustomIcon {
             | ConditionalFormatIconType::FourHistograms
             | ConditionalFormatIconType::FourTrafficLights => {
                 if index >= 4 {
-                    eprintln!("Found '{index}' index. Four symbol Icon Sets have indexes of 0-3.");
+                    warn_or_log!(
+                        "Found '{index}' index. Four symbol Icon Sets have indexes of 0-3."
+                    );
                     return self;
                 }
             }
@@ -6516,7 +6520,9 @@ impl ConditionalFormatCustomIcon {
             | ConditionalFormatIconType::FiveHistograms
             | ConditionalFormatIconType::FiveQuadrants => {
                 if index >= 5 {
-                    eprintln!("Found '{index}' index. Five symbol Icon Sets have indexes of 0-4.");
+                    warn_or_log!(
+                        "Found '{index}' index. Five symbol Icon Sets have indexes of 0-4."
+                    );
                     return self;
                 }
             }

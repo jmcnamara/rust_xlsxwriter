@@ -410,6 +410,13 @@ batches of 1,000 rows:
 | Streaming, streamed response | 15.3MB  | 4.9MB         | 2.1MB    |
 | Standard, `save_to_buffer()` | 1.2MB   | 56.5MB        | 1594.6MB |
 
+The warnings for ignored calls, described in the previous section, are written
+to stderr, which isn't visible in most wasm runtimes. To capture them in a wasm
+or web application enable the `log` feature, see [Crate Features], and install a
+logger such as [`console_log`](https://crates.io/crates/console_log).
+
+[Crate Features]: crate#crate-features
+
 
 ## Zip compression level
 

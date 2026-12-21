@@ -159,7 +159,7 @@ impl Button {
     pub fn set_caption(mut self, caption: impl Into<String>) -> Button {
         let caption = caption.into();
         if utf16_len(&caption) > 255 {
-            eprintln!("Button caption is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Button caption is greater than Excel's limit of 255 characters.");
             return self;
         }
 
@@ -263,7 +263,7 @@ impl Button {
     pub fn set_alt_text(mut self, alt_text: impl Into<String>) -> Button {
         let alt_text = alt_text.into();
         if utf16_len(&alt_text) > 255 {
-            eprintln!("Alternative text is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Alternative text is greater than Excel's limit of 255 characters.");
             return self;
         }
 

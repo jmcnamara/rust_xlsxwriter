@@ -2595,7 +2595,7 @@ impl Workbook {
     ///
     pub fn set_zip_compression_level(&mut self, level: u8) -> &mut Workbook {
         if !(1..=9).contains(&level) {
-            eprintln!("Zip compression level {level} outside range: 1 <= level <= 9.");
+            warn_or_log!("Zip compression level {level} outside range: 1 <= level <= 9.");
             return self;
         }
 
@@ -2931,7 +2931,7 @@ impl Workbook {
     ///
     pub fn set_tab_ratio(&mut self, ratio: u8) -> &mut Workbook {
         if ratio > 100 {
-            eprintln!("Tab ratio {ratio} outside Excel range: 0 <= ratio <= 100.");
+            warn_or_log!("Tab ratio {ratio} outside Excel range: 0 <= ratio <= 100.");
             return self;
         }
 
@@ -3353,7 +3353,7 @@ impl Workbook {
 
             for (i, worksheet) in self.worksheets.iter_mut().enumerate() {
                 if i != streaming_index && worksheet.active {
-                    eprintln!(
+                    warn_or_log!(
                         "Worksheet::set_active() is ignored for '{}' since 'streaming' \
                          worksheet '{streaming_name}' is already active.",
                         worksheet.name
@@ -3391,7 +3391,7 @@ impl Workbook {
             worksheet.can_be_active = false;
 
             if worksheet.active {
-                eprintln!(
+                warn_or_log!(
                     "Worksheet::set_active() is ignored for '{}' since a previous \
                      'streaming' worksheet is already active.",
                     worksheet.name

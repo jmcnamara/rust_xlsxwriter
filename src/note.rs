@@ -223,7 +223,7 @@ impl Note {
     pub fn set_author(mut self, name: impl Into<String>) -> Note {
         let author = name.into();
         if utf16_len(&author) > 52 {
-            eprintln!("Author name is greater than Excel's limit of 52 characters.");
+            warn_or_log!("Author name is greater than Excel's limit of 52 characters.");
             return self;
         }
 
@@ -594,7 +594,7 @@ impl Note {
     pub fn set_alt_text(mut self, alt_text: impl Into<String>) -> Note {
         let alt_text = alt_text.into();
         if utf16_len(&alt_text) > 255 {
-            eprintln!("Alternative text is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Alternative text is greater than Excel's limit of 255 characters.");
             return self;
         }
 

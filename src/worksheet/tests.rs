@@ -1542,4 +1542,55 @@ mod worksheet_tests {
 
         Ok(())
     }
+
+    // Test that warnings are sent to the `log` crate with the "log" feature.
+    // This is the only test that installs a logger since `log` only allows
+    // one per process.
+    #[test]
+    #[cfg(feature = "log")]
+    fn test_warn_or_log() {
+        use std::sync::Mutex;
+
+        struct TestLogger {
+            messages: Mutex<Vec<String>>,
+        }
+
+        impl log::Log for TestLogger {
+            fn enabled(&self, metadata: &log::Metadata) -> bool {
+                metadata.level() <= log::Level::Warn
+            }
+
+            fn log(&self, record: &log::Record) {
+                if self.enabled(record.metadata()) {
+                    self.messages.lock().unwrap().push(format!(
+                        "{} {}: {}",
+                        record.level(),
+                        record.target(),
+                        record.args()
+                    ));
+                }
+            }
+
+            fn flush(&self) {}
+        }
+
+        static LOGGER: TestLogger = TestLogger {
+            messages: Mutex::new(vec![]),
+        };
+
+        log::set_logger(&LOGGER).unwrap();
+        log::set_max_level(log::LevelFilter::Warn);
+
+        let mut worksheet = Worksheet::new();
+        worksheet.set_zoom(5);
+
+        // Check that the zoom is ignored and the warning is logged with the
+        // module that raised it.
+        assert_eq!(100, worksheet.zoom);
+
+        let expected = "WARN rust_xlsxwriter::worksheet: \
+                        Zoom factor 5 outside Excel range: 10 <= zoom <= 400.";
+        let messages = LOGGER.messages.lock().unwrap();
+        assert!(messages.iter().any(|message| message == expected));
+    }
 }

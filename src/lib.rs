@@ -288,6 +288,8 @@
 //! - `wasm`: Adds a dependency on `js-sys` and `wasm-bindgen` to allow
 //!   compilation for wasm/JavaScript targets. See also
 //!   [wasm-xlsxwriter](https://github.com/estie-inc/wasm-xlsxwriter).
+//! - `log`: Sends warnings to the [`log`](https://crates.io/crates/log) crate
+//!   via `log::warn!()` instead of writing them to stderr.
 //! - `rust_decimal`: Adds support for writing the
 //!   [`rust_decimal`](https://crates.io/crates/rust_decimal) `Decimal` type
 //!   with `Worksheet::write()`, provided it can be represented by [`f64`].
@@ -300,6 +302,9 @@
 //! cargo add rust_xlsxwriter -F constant_memory
 //! ```
 //!
+#[macro_use]
+mod internal_macros;
+
 mod app;
 mod button;
 mod color;

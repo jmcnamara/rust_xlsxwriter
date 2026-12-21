@@ -1586,7 +1586,7 @@ impl Format {
             270 => self.alignment.rotation = 255,
             -90..=-1 => self.alignment.rotation = -rotation + 90,
             0..=90 => self.alignment.rotation = rotation,
-            _ => eprintln!("Rotation outside range: -90 <= angle <= 90."),
+            _ => warn_or_log!("Rotation outside range: -90 <= angle <= 90."),
         }
 
         self
@@ -1646,7 +1646,7 @@ impl Format {
     ///
     pub fn set_reading_direction(mut self, reading_direction: u8) -> Format {
         if reading_direction > 2 {
-            eprintln!("Reading direction must be 0, 1 or 2.");
+            warn_or_log!("Reading direction must be 0, 1 or 2.");
             return self;
         }
 

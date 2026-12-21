@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [Streaming mode]: crate::performance#streaming-mode
   [Feature Request #246]: https://github.com/jmcnamara/rust_xlsxwriter/issues/246
 
+- Added the `log` feature to send warnings to the `log` crate instead of
+  stderr. See [Crate Features].
+
+  [Crate Features]: crate#crate-features
+
 ### Fixed
 
 - Fixed [`Worksheet::group_rows_collapsed()`] and

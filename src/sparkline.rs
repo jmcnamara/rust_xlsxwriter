@@ -1375,7 +1375,7 @@ impl Sparkline {
                 self.negative_points_color = Color::Theme(9, 0);
                 self.series_color = Color::Theme(1, 0);
             }
-            _ => eprintln!("Sparkline style '{style}' outside the Excel range 1-36."),
+            _ => warn_or_log!("Sparkline style '{style}' outside the Excel range 1-36."),
         }
 
         self

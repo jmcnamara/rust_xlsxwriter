@@ -6270,7 +6270,9 @@ impl Worksheet {
     pub fn set_default_note_author(&mut self, name: impl Into<String>) -> &mut Worksheet {
         let name = name.into();
         if utf16_len(&name) > 52 {
-            eprintln!("Author string must be less than the Excel limit of 52 characters: {name}");
+            warn_or_log!(
+                "Author string must be less than the Excel limit of 52 characters: {name}"
+            );
             return self;
         }
 
@@ -10863,7 +10865,7 @@ impl Worksheet {
                         *cell_result = Box::from(result.into());
                     }
                     _ => {
-                        eprintln!("Cell ({row}, {col}) doesn't contain a formula.");
+                        warn_or_log!("Cell ({row}, {col}) doesn't contain a formula.");
                     }
                 }
             }
@@ -13094,7 +13096,7 @@ impl Worksheet {
         // has already been written as the active worksheet.
         #[cfg(feature = "streaming")]
         if enable && !self.can_be_active {
-            eprintln!(
+            warn_or_log!(
                 "Worksheet::set_active() is ignored for '{}' since a previous \
                  'streaming' worksheet is already active.",
                 self.name
@@ -13798,7 +13800,7 @@ impl Worksheet {
         }
 
         if !(10..=400).contains(&zoom) {
-            eprintln!("Zoom factor {zoom} outside Excel range: 10 <= zoom <= 400.");
+            warn_or_log!("Zoom factor {zoom} outside Excel range: 10 <= zoom <= 400.");
             return self;
         }
 
@@ -14180,7 +14182,7 @@ impl Worksheet {
         let header_expanded = Self::expand_header_footer_codes(&header);
 
         if utf16_len(&header_expanded) > 255 {
-            eprintln!("Header string exceeds Excel's limit of 255 characters.");
+            warn_or_log!("Header string exceeds Excel's limit of 255 characters.");
             return self;
         }
 
@@ -14206,7 +14208,7 @@ impl Worksheet {
         let footer_expanded = Self::expand_header_footer_codes(&footer);
 
         if utf16_len(&footer_expanded) > 255 {
-            eprintln!("Footer string exceeds Excel's limit of 255 characters.");
+            warn_or_log!("Footer string exceeds Excel's limit of 255 characters.");
             return self;
         }
 
@@ -14596,7 +14598,7 @@ impl Worksheet {
         }
 
         if !(10..=400).contains(&scale) {
-            eprintln!("Scale factor {scale} outside Excel range: 10 <= zoom <= 400.");
+            warn_or_log!("Scale factor {scale} outside Excel range: 10 <= zoom <= 400.");
             return self;
         }
 
@@ -15826,7 +15828,7 @@ impl Worksheet {
         last_col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
         if !self.use_streaming {
-            eprintln!("Worksheet::set_used_range() is only supported in 'streaming' mode.");
+            warn_or_log!("Worksheet::set_used_range() is only supported in 'streaming' mode.");
             return Ok(self);
         }
 
@@ -16688,7 +16690,7 @@ impl Worksheet {
             {
                 // Ignore already flushed/written rows.
                 if row < self.current_row {
-                    eprintln!(
+                    warn_or_log!(
                         "Ignoring write to previously written row {row} in 'constant memory' mode."
                     );
                     return Ok(());
@@ -20626,7 +20628,7 @@ impl Worksheet {
 
         let is_unchanged = *self.writer.get_ref() == self.streaming_tail;
         if !is_unchanged {
-            eprintln!(
+            warn_or_log!(
                 "Worksheet '{}' was changed after its 'streaming' data was finished. \
                  The change is ignored.",
                 self.name
@@ -20659,7 +20661,7 @@ impl Worksheet {
         self.dimensions = dimensions;
 
         if !is_unchanged {
-            eprintln!(
+            warn_or_log!(
                 "Worksheet '{}' was changed after its 'streaming' data was started. \
                  The change is ignored.",
                 self.name
@@ -20693,7 +20695,7 @@ impl Worksheet {
     fn check_streaming_mode(&self, method: &str) -> bool {
         #[cfg(feature = "streaming")]
         if self.has_streaming_head {
-            eprintln!(
+            warn_or_log!(
                 "Worksheet::{method} must be called before writing cell data in 'streaming' mode."
             );
             return true;

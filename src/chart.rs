@@ -1787,7 +1787,7 @@ impl Chart {
         if (1..=48).contains(&style) {
             self.style = style;
         } else {
-            eprintln!("Style id '{style}' outside Excel range: 1 <= style <= 48.");
+            warn_or_log!("Style id '{style}' outside Excel range: 1 <= style <= 48.");
         }
 
         self
@@ -2585,7 +2585,7 @@ impl Chart {
     pub fn set_alt_text(&mut self, alt_text: impl Into<String>) -> &mut Chart {
         let alt_text = alt_text.into();
         if utf16_len(&alt_text) > 255 {
-            eprintln!("Alternative text is greater than Excel's limit of 255 characters.");
+            warn_or_log!("Alternative text is greater than Excel's limit of 255 characters.");
             return self;
         }
 
@@ -11642,7 +11642,7 @@ impl ChartAxis {
     {
         let value = value.into();
         if value < 0.0 {
-            eprintln!("Chart axis major unit '{value}' must be >= 0.0 in Excel");
+            warn_or_log!("Chart axis major unit '{value}' must be >= 0.0 in Excel");
             return self;
         }
 
@@ -11665,7 +11665,7 @@ impl ChartAxis {
     {
         let value = value.into();
         if value < 0.0 {
-            eprintln!("Chart axis minor unit '{value}' must be >= 0.0 in Excel");
+            warn_or_log!("Chart axis minor unit '{value}' must be >= 0.0 in Excel");
             return self;
         }
 
@@ -15703,7 +15703,7 @@ impl ChartFont {
     pub fn set_rotation(&mut self, rotation: i16) -> &mut ChartFont {
         match rotation {
             270..=271 | -90..=90 => self.rotation = Some(rotation),
-            _ => eprintln!("Rotation '{rotation}' outside range: -90 <= angle <= 90."),
+            _ => warn_or_log!("Rotation '{rotation}' outside range: -90 <= angle <= 90."),
         }
 
         self
@@ -16743,7 +16743,7 @@ impl ChartGradientFill {
         if (2..=10).contains(&valid_gradient_stops.len()) {
             self.gradient_stops = valid_gradient_stops;
         } else {
-            eprintln!("Gradient stops must contain between 2 and 10 valid entries.");
+            warn_or_log!("Gradient stops must contain between 2 and 10 valid entries.");
         }
 
         self
@@ -16760,7 +16760,7 @@ impl ChartGradientFill {
         if (0..360).contains(&angle) {
             self.angle = angle;
         } else {
-            eprintln!("Gradient angle '{angle}' must be in the Excel range 0 <= angle < 360");
+            warn_or_log!("Gradient angle '{angle}' must be in the Excel range 0 <= angle < 360");
         }
         self
     }
@@ -16875,10 +16875,10 @@ impl ChartGradientStop {
         // Check and warn but don't raise error since this is too deeply nested.
         // It will be rechecked and rejected at use.
         if !color.is_valid() {
-            eprintln!("Gradient stop color isn't valid.");
+            warn_or_log!("Gradient stop color isn't valid.");
         }
         if !(0..=100).contains(&position) {
-            eprintln!("Gradient stop '{position}' outside Excel range: 0 <= position <= 100.");
+            warn_or_log!("Gradient stop '{position}' outside Excel range: 0 <= position <= 100.");
         }
 
         ChartGradientStop { color, position }
@@ -17030,19 +17030,19 @@ impl ChartErrorBars {
         match &error_type {
             ChartErrorBarsType::FixedValue(value) => {
                 if *value <= 0.0 {
-                    eprintln!("Error bar Fixed Value '{value}' must be > 0.0 in Excel");
+                    warn_or_log!("Error bar Fixed Value '{value}' must be > 0.0 in Excel");
                     return self;
                 }
             }
             ChartErrorBarsType::Percentage(value) => {
                 if *value < 0.0 {
-                    eprintln!("Error bar Percentage '{value}' must be >= 0.0 in Excel");
+                    warn_or_log!("Error bar Percentage '{value}' must be >= 0.0 in Excel");
                     return self;
                 }
             }
             ChartErrorBarsType::StandardDeviation(value) => {
                 if *value < 0.0 {
-                    eprintln!("Error bar Standard Deviation '{value}' must be >= 0.0 in Excel");
+                    warn_or_log!("Error bar Standard Deviation '{value}' must be >= 0.0 in Excel");
                     return self;
                 }
             }
@@ -18125,11 +18125,11 @@ impl ChartLayout {
     ///
     pub fn set_offset(mut self, x_offset: f64, y_offset: f64) -> ChartLayout {
         if !(0.0..=1.0).contains(&x_offset) {
-            eprintln!("X offset '{x_offset}' outside Excel range: 0.0 < x <= 1.0.");
+            warn_or_log!("X offset '{x_offset}' outside Excel range: 0.0 < x <= 1.0.");
             return self;
         }
         if !(0.0..=1.0).contains(&y_offset) {
-            eprintln!("Y offset '{y_offset}' outside Excel range: 0.0 < y <= 1.0.");
+            warn_or_log!("Y offset '{y_offset}' outside Excel range: 0.0 < y <= 1.0.");
             return self;
         }
 
@@ -18162,11 +18162,11 @@ impl ChartLayout {
     ///
     pub fn set_dimensions(mut self, width: f64, height: f64) -> ChartLayout {
         if !(0.0..=1.0).contains(&width) {
-            eprintln!("Width '{width}' outside Excel range: 0.0 < width <= 1.0.");
+            warn_or_log!("Width '{width}' outside Excel range: 0.0 < width <= 1.0.");
             return self;
         }
         if !(0.0..=1.0).contains(&height) {
-            eprintln!("Height '{height}' outside Excel range: 0.0 < height <= 1.0.");
+            warn_or_log!("Height '{height}' outside Excel range: 0.0 < height <= 1.0.");
             return self;
         }
 
