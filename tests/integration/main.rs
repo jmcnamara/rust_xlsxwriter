@@ -1270,6 +1270,10 @@ mod streaming32;
 mod streaming33;
 #[cfg(feature = "streaming")]
 mod streaming34;
+#[cfg(feature = "streaming")]
+mod streaming_firstsheet01;
+#[cfg(feature = "streaming")]
+mod streaming_firstsheet02;
 mod styles01;
 mod styles02;
 mod tab_color01;

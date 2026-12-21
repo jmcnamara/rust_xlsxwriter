@@ -37,7 +37,6 @@ fn test_streaming30() {
     let test_runner = common::TestRunner::new()
         .set_name("optimize30")
         .set_function(create_new_xlsx_file)
-        .ignore_elements("xl/worksheets/sheet1.xml", "<sheetView ")
         .ignore_calc_chain()
         .ignore_worksheet_spans()
         .initialize();

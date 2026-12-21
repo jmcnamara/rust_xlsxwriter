@@ -554,6 +554,7 @@ impl Workbook {
         worksheet.set_name(&name).unwrap();
 
         self.initialize_default_format(&mut worksheet);
+        self.check_streaming_active(&mut worksheet);
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();
@@ -629,6 +630,7 @@ impl Workbook {
         worksheet.set_name(&name).unwrap();
 
         self.initialize_default_format(&mut worksheet);
+        self.check_streaming_active(&mut worksheet);
 
         worksheet.row_writer = Some(RowWriter::TempFile(file_writer));
 
@@ -712,6 +714,7 @@ impl Workbook {
         worksheet.set_name(&name).unwrap();
 
         self.initialize_default_format(&mut worksheet);
+        self.check_streaming_active(&mut worksheet);
 
         worksheet.row_writer = Some(RowWriter::TempFile(file_writer));
 
@@ -971,6 +974,7 @@ impl Workbook {
 
         let mut worksheet = Worksheet::new_chartsheet();
         worksheet.set_name(&name).unwrap();
+        self.check_streaming_active(&mut worksheet);
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();
@@ -1304,6 +1308,8 @@ impl Workbook {
             let name = format!("Sheet{}", self.worksheets.len() + 1);
             worksheet.set_name(&name).unwrap();
         }
+
+        self.check_streaming_active(&mut worksheet);
 
         self.worksheets.push(worksheet);
     }
@@ -1655,6 +1661,14 @@ impl Workbook {
         worksheet.use_inline_strings = use_inline_strings;
         worksheet.use_constant_memory = true;
         worksheet.use_streaming = true;
+
+        // A first "streaming" worksheet is active by default. Only `active` is
+        // set so that the user can turn it off with set_active(false).
+        if self.worksheets.is_empty() {
+            worksheet.active = true;
+        }
+
+        self.check_streaming_active(&mut worksheet);
 
         // Set the default VBA codename for a xlsm file here since it is
         // normally set at save time, after the worksheet header is written.
@@ -3324,12 +3338,66 @@ impl Workbook {
             }
         }
 
-        // Tab selection isn't supported for "streaming" worksheets.
+        // A "streaming" worksheet that has been written as the active
+        // worksheet can't be deselected so it takes precedence over any other
+        // active worksheet.
+        #[cfg(feature = "streaming")]
+        if let Some(streaming_index) = self
+            .worksheets
+            .iter()
+            .position(|worksheet| worksheet.use_streaming && worksheet.active)
+        {
+            let streaming_name = self.worksheets[streaming_index].name.clone();
+
+            for (i, worksheet) in self.worksheets.iter_mut().enumerate() {
+                if i != streaming_index && worksheet.active {
+                    eprintln!(
+                        "Worksheet::set_active() is ignored for '{}' since 'streaming' \
+                         worksheet '{streaming_name}' is already active.",
+                        worksheet.name
+                    );
+                    worksheet.active = false;
+                    worksheet.selected = false;
+                }
+            }
+
+            active_index = streaming_index;
+        }
+
+        // The tab selection of a "streaming" worksheet has already been
+        // written in the worksheet header.
         if !self.worksheets[active_index].use_streaming {
             self.worksheets[active_index].set_active(true);
         }
 
         self.active_tab = active_index as u16;
+    }
+
+    // Prevent a worksheet from being activated if a previous "streaming"
+    // worksheet has already been written as the active worksheet, since its
+    // tab selection can't be changed. An existing activation, for a worksheet
+    // added with push_worksheet(), is ignored with a warning.
+    #[cfg_attr(
+        not(feature = "streaming"),
+        allow(unused_variables, clippy::unused_self)
+    )]
+    fn check_streaming_active(&self, worksheet: &mut Worksheet) {
+        #[cfg(feature = "streaming")]
+        if self.worksheets.iter().any(|previous| {
+            previous.use_streaming && previous.active && previous.has_streaming_head
+        }) {
+            worksheet.can_be_active = false;
+
+            if worksheet.active {
+                eprintln!(
+                    "Worksheet::set_active() is ignored for '{}' since a previous \
+                     'streaming' worksheet is already active.",
+                    worksheet.name
+                );
+                worksheet.active = false;
+                worksheet.selected = false;
+            }
+        }
     }
 
     // Prepare the worksheet VML elements such as buttons and header images.

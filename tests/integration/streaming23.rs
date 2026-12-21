@@ -79,7 +79,6 @@ fn test_streaming23_1() {
         .set_name("optimize23")
         .set_function(create_new_xlsx_file_1)
         .unique("1")
-        .ignore_elements("xl/worksheets/sheet1.xml", "<sheetView ")
         .initialize();
 
     test_runner.assert_eq();
@@ -93,7 +92,6 @@ fn test_streaming23_2() {
         .set_name("optimize23")
         .set_function(create_new_xlsx_file_2)
         .unique("2")
-        .ignore_elements("xl/worksheets/sheet1.xml", "<sheetView ")
         .initialize();
 
     test_runner.assert_eq();

@@ -732,6 +732,169 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test the active and selected worksheets with "streaming" worksheets. The
+    // tab selection of a streaming worksheet is written before its data, so a
+    // first streaming worksheet is active by default and no other worksheet
+    // can be activated once it is written.
+    #[test]
+    #[cfg(feature = "streaming")]
+    fn test_streaming_set_active() -> Result<(), XlsxError> {
+        use crate::Worksheet;
+        use std::io::{Read, Write};
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct SharedWriter(Arc<Mutex<Vec<u8>>>);
+
+        impl Write for SharedWriter {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        // Write 2 rows so that the worksheet header is written.
+        fn write_rows(worksheet: &mut Worksheet) -> Result<(), XlsxError> {
+            worksheet.write(0, 0, 1)?;
+            worksheet.write(1, 0, 1)?;
+            Ok(())
+        }
+
+        // Create a streaming workbook and return the numbers of the worksheets
+        // with a selected tab and the index of the active worksheet.
+        fn selected_tabs(
+            create: impl FnOnce(&mut Workbook) -> Result<(), XlsxError>,
+        ) -> Result<(Vec<usize>, u16), XlsxError> {
+            let writer = SharedWriter(Arc::new(Mutex::new(vec![])));
+            let mut workbook = Workbook::new();
+            workbook.save_to_writer_start(writer.clone())?;
+            create(&mut workbook)?;
+            let num_worksheets = workbook.worksheets.len();
+            workbook.save_to_writer_finish()?;
+
+            let data = writer.0.lock().unwrap().clone();
+            let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data))?;
+            let mut selected = vec![];
+            for i in 1..=num_worksheets {
+                let mut contents = String::new();
+                archive
+                    .by_name(&format!("xl/worksheets/sheet{i}.xml"))?
+                    .read_to_string(&mut contents)?;
+                if contents.contains(r#"tabSelected="1""#) {
+                    selected.push(i);
+                }
+            }
+
+            Ok((selected, workbook.active_tab))
+        }
+
+        // A first streaming worksheet is active by default.
+        let result = selected_tabs(|workbook| {
+            write_rows(workbook.add_worksheet_with_streaming()?)?;
+            workbook.add_worksheet();
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // A later worksheet can't be activated once it is written.
+        let result = selected_tabs(|workbook| {
+            write_rows(workbook.add_worksheet_with_streaming()?)?;
+            let worksheet = workbook.add_worksheet();
+            assert!(!worksheet.can_be_active);
+            worksheet.set_active(true);
+            assert!(!worksheet.active);
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // The default can be turned off before the data is written.
+        let result = selected_tabs(|workbook| {
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            worksheet.set_active(false);
+            write_rows(worksheet)?;
+            workbook.add_worksheet().set_active(true);
+            Ok(())
+        })?;
+        assert_eq!((vec![2], 1), result);
+
+        // It can't be turned off after the data is written.
+        let result = selected_tabs(|workbook| {
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            write_rows(worksheet)?;
+            worksheet.set_active(false);
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // A later streaming worksheet can be activated if the first worksheet
+        // isn't a streaming worksheet.
+        let result = selected_tabs(|workbook| {
+            workbook.add_worksheet();
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            worksheet.set_active(true);
+            write_rows(worksheet)?;
+            Ok(())
+        })?;
+        assert_eq!((vec![2], 1), result);
+
+        // A second streaming worksheet can't be activated since the first one
+        // is finished, and written as active, when the second one is added.
+        let result = selected_tabs(|workbook| {
+            write_rows(workbook.add_worksheet_with_streaming()?)?;
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            worksheet.set_active(true);
+            write_rows(worksheet)?;
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // An activated worksheet added with push_worksheet() is deactivated.
+        let result = selected_tabs(|workbook| {
+            write_rows(workbook.add_worksheet_with_streaming()?)?;
+            let mut worksheet = Worksheet::new();
+            worksheet.set_active(true);
+            workbook.push_worksheet(worksheet);
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // A worksheet added before the streaming worksheet is written can be
+        // activated but the streaming worksheet takes precedence at save.
+        let result = selected_tabs(|workbook| {
+            workbook.add_worksheet_with_streaming()?;
+            workbook.add_worksheet().set_active(true);
+            write_rows(workbook.worksheet_from_index(0)?)?;
+            Ok(())
+        })?;
+        assert_eq!((vec![1], 0), result);
+
+        // Streaming worksheets can be selected before the data is written.
+        let result = selected_tabs(|workbook| {
+            workbook.add_worksheet();
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            worksheet.set_selected(true);
+            write_rows(worksheet)?;
+            let worksheet = workbook.add_worksheet_with_streaming()?;
+            write_rows(worksheet)?;
+            worksheet.set_selected(true);
+            Ok(())
+        })?;
+        assert_eq!((vec![1, 2], 0), result);
+
+        // Chartsheets also can't be activated after an active streaming
+        // worksheet is written.
+        let mut workbook = Workbook::new();
+        workbook.save_to_writer_start(Vec::new())?;
+        write_rows(workbook.add_worksheet_with_streaming()?)?;
+        assert!(!workbook.add_chartsheet().can_be_active);
+
+        Ok(())
+    }
+
     // Test the VBA codename of a "streaming" worksheet in a xlsm file.
     #[test]
     #[cfg(feature = "streaming")]

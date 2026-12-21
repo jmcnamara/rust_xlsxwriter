@@ -40,7 +40,6 @@ fn test_streaming22() {
         .set_name("optimize22")
         .set_function(create_new_xlsx_file)
         .ignore_worksheet_spans()
-        .ignore_elements("xl/worksheets/sheet1.xml", "<sheetView ")
         .initialize();
 
     test_runner.assert_eq();

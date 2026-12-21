@@ -366,8 +366,12 @@ worksheets, see above, apart from the temp file. In addition:
   called after the first row is written they are ignored with a warning.
 - Changes to a streaming worksheet after it is finished, by adding another
   streaming worksheet, are ignored with a warning.
-- A streaming worksheet can't be the active or selected worksheet, so
-  `set_active()` and `set_selected()` are ignored with a warning.
+- `Worksheet::set_active()` and `Worksheet::set_selected()` must be called
+  before the first row is written, since the tab selection is stored before the
+  cell data. If the first worksheet is a streaming worksheet it is active by
+  default. To make a later worksheet active, call `set_active(false)` on the
+  first worksheet before writing data to it. Otherwise `set_active(true)` on
+  the later worksheet is ignored with a warning.
 - The worksheet used range, the `<dimension>` element, isn't known in advance so
   it isn't written. This is optional in the file format according to the spec
   and it is ignored by Excel, but some xlsx file readers use it to get the size

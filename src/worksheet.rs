@@ -1668,7 +1668,10 @@ pub struct Worksheet {
     write_ahead: BTreeMap<RowNum, BTreeMap<ColNum, CellType>>,
 
     #[cfg(feature = "streaming")]
-    has_streaming_head: bool,
+    pub(crate) has_streaming_head: bool,
+
+    #[cfg(feature = "streaming")]
+    pub(crate) can_be_active: bool,
 
     #[cfg(feature = "streaming")]
     pub(crate) streaming_file_index: usize,
@@ -1946,6 +1949,9 @@ impl Worksheet {
 
             #[cfg(feature = "streaming")]
             has_streaming_head: false,
+
+            #[cfg(feature = "streaming")]
+            can_be_active: true,
 
             #[cfg(feature = "streaming")]
             streaming_file_index: 0,
@@ -13030,7 +13036,13 @@ impl Worksheet {
     /// initially visible in a multi-sheet workbook. If no worksheet is set then
     /// the first worksheet is made the active worksheet, like in Excel.
     ///
-    /// Note, this method isn't supported in "streaming" mode.
+    /// Note, in "streaming" mode this method must be called before any data is
+    /// written to the worksheet. If the first worksheet is a streaming
+    /// worksheet it is active by default and it is written as the active
+    /// worksheet. In that case, to make a later worksheet active, call
+    /// `set_active(false)` on the first worksheet before writing data to it.
+    /// Otherwise `set_active(true)` on the later worksheet is ignored with a
+    /// warning.
     ///
     /// # Parameters
     ///
@@ -13070,8 +13082,19 @@ impl Worksheet {
     /// <img src="https://rustxlsxwriter.github.io/images/worksheet_set_active.png">
     ///
     pub fn set_active(&mut self, enable: bool) -> &mut Worksheet {
-        if self.use_streaming {
-            eprintln!("Worksheet::set_active() isn't supported in 'streaming' mode.");
+        if self.check_streaming_mode("set_active()") {
+            return self;
+        }
+
+        // A worksheet can't be activated if a previous "streaming" worksheet
+        // has already been written as the active worksheet.
+        #[cfg(feature = "streaming")]
+        if enable && !self.can_be_active {
+            eprintln!(
+                "Worksheet::set_active() is ignored for '{}' since a previous \
+                 'streaming' worksheet is already active.",
+                self.name
+            );
             return self;
         }
 
@@ -13096,7 +13119,8 @@ impl Worksheet {
     /// could be printed in one go. A worksheet that has been activated via the
     /// [`Worksheet::set_active()`] method will also appear as selected.
     ///
-    /// Note, this method isn't supported in "streaming" mode.
+    /// Note, in "streaming" mode this method must be called before any data is
+    /// written to the worksheet.
     ///
     /// # Parameters
     ///
@@ -13138,8 +13162,7 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_selected.png">
     ///
     pub fn set_selected(&mut self, enable: bool) -> &mut Worksheet {
-        if self.use_streaming {
-            eprintln!("Worksheet::set_selected() isn't supported in 'streaming' mode.");
+        if self.check_streaming_mode("set_selected()") {
             return self;
         }
 
@@ -19277,7 +19300,10 @@ impl Worksheet {
             attributes.push(("rightToLeft", "1".to_string()));
         }
 
-        if self.selected {
+        // An active worksheet is also selected. This is normally set at save
+        // time but a "streaming" worksheet can be active before its header is
+        // written.
+        if self.selected || self.active {
             attributes.push(("tabSelected", "1".to_string()));
         }
 

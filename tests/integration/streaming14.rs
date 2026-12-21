@@ -41,7 +41,6 @@ fn test_streaming14() {
     let test_runner = common::TestRunner::new()
         .set_name("optimize14")
         .set_function(create_new_xlsx_file)
-        .ignore_elements("xl/worksheets/sheet1.xml", "<sheetView ")
         .initialize();
 
     test_runner.assert_eq();
