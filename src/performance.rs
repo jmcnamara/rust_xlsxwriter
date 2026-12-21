@@ -380,7 +380,6 @@ worksheets, see above, apart from the temp file. In addition:
   the column widths, but in "streaming" mode the widths must be set before the
   data is written. If it is called after the first row is written it is ignored
   with a warning. Use `Worksheet::set_column_width()` to set the widths instead.
-- `Worksheet::embed_image()` isn't supported.
 - `Workbook::use_zip_large_file()` and `Workbook::add_vba_project()` must be
   called before `Workbook::save_to_writer_start()`.
 - Streaming worksheets must be added with the workbook, so there isn't a

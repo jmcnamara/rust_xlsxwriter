@@ -249,6 +249,7 @@ use crate::shared_strings_table::SharedStringsTable;
 use crate::theme::{THEME_XML_2007, THEME_XML_2023};
 use crate::worksheet::Worksheet;
 
+use crate::image::EmbeddedImageRegistry;
 use crate::{
     utility, Border, Chart, ChartRange, ChartRangeCacheData, ColNum, Color, DefinedName,
     DefinedNameType, DocProperties, Fill, Font, FontScheme, FormatPattern, Image, RowNum, Visible,
@@ -353,6 +354,7 @@ pub struct Workbook {
     pub(crate) custom_uis: Vec<(&'static str, String, Vec<u8>)>,
 
     xf_indices: Arc<RwLock<HashMap<Format, u32>>>,
+    embedded_image_registry: Arc<Mutex<EmbeddedImageRegistry>>,
     dxf_indices: HashMap<Format, u32>,
     active_tab: u16,
     first_sheet: u16,
@@ -454,6 +456,7 @@ impl Workbook {
             defined_names: vec![],
             user_defined_names: vec![],
             xf_indices: Arc::new(RwLock::new(HashMap::from([(Format::default(), 0)]))),
+            embedded_image_registry: Arc::new(Mutex::new(EmbeddedImageRegistry::default())),
             string_table: Arc::new(Mutex::new(SharedStringsTable::new())),
             dxf_indices: HashMap::new(),
             embedded_images: vec![],
@@ -637,8 +640,7 @@ impl Workbook {
         worksheet.use_inline_strings = true;
         worksheet.use_constant_memory = true;
 
-        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
-        worksheet.has_workbook_global_xfs = true;
+        self.link_workbook_tables(&mut worksheet);
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();
@@ -721,11 +723,7 @@ impl Workbook {
         worksheet.use_inline_strings = false;
         worksheet.use_constant_memory = true;
 
-        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
-        worksheet.has_workbook_global_xfs = true;
-
-        worksheet.string_table = Arc::clone(&self.string_table);
-        worksheet.has_workbook_global_sst = true;
+        self.link_workbook_tables(&mut worksheet);
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();
@@ -774,8 +772,7 @@ impl Workbook {
         worksheet.use_inline_strings = true;
         worksheet.use_constant_memory = true;
 
-        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
-        worksheet.has_workbook_global_xfs = true;
+        self.link_workbook_tables(&mut worksheet);
 
         Ok(worksheet)
     }
@@ -821,11 +818,7 @@ impl Workbook {
         worksheet.use_inline_strings = false;
         worksheet.use_constant_memory = true;
 
-        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
-        worksheet.has_workbook_global_xfs = true;
-
-        worksheet.string_table = Arc::clone(&self.string_table);
-        worksheet.has_workbook_global_sst = true;
+        self.link_workbook_tables(&mut worksheet);
 
         Ok(worksheet)
     }
@@ -1676,13 +1669,7 @@ impl Workbook {
             worksheet.vba_codename = Some(format!("Sheet{}", self.worksheets.len() + 1));
         }
 
-        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
-        worksheet.has_workbook_global_xfs = true;
-
-        if !use_inline_strings {
-            worksheet.string_table = Arc::clone(&self.string_table);
-            worksheet.has_workbook_global_sst = true;
-        }
+        self.link_workbook_tables(&mut worksheet);
 
         self.worksheets.push(worksheet);
         let worksheet = self.worksheets.last_mut().unwrap();
@@ -3016,6 +3003,21 @@ impl Workbook {
         Ok(())
     }
 
+    // Link a worksheet that writes its data before the workbook is saved, such
+    // as a "constant memory/streaming" worksheet, to the workbook XF, embedded
+    // image and, if it doesn't use inline strings, SST tables.
+    #[cfg(any(feature = "constant_memory", feature = "streaming"))]
+    fn link_workbook_tables(&self, worksheet: &mut Worksheet) {
+        worksheet.workbook_xf_indices = Arc::clone(&self.xf_indices);
+        worksheet.workbook_embedded_images = Arc::clone(&self.embedded_image_registry);
+        worksheet.has_workbook_global_data = true;
+
+        if !worksheet.use_inline_strings {
+            worksheet.string_table = Arc::clone(&self.string_table);
+            worksheet.has_workbook_global_sst = true;
+        }
+    }
+
     // Initialize the default format for a worksheet.
     fn initialize_default_format(&mut self, worksheet: &mut Worksheet) {
         worksheet.initialize_default_format(
@@ -3434,36 +3436,24 @@ impl Workbook {
     // Convert any embedded images in the worksheets to a global reference. Each
     // worksheet will have a local index to an embedded cell image. We need to
     // map these local references to a workbook/global id that takes into
-    // account duplicate images.
+    // account duplicate images. The images from "constant memory" and
+    // "streaming" worksheets already have workbook ids, so they come first.
     fn prepare_embedded_images(&mut self) {
-        let mut embedded_images = vec![];
-        let mut image_ids: HashMap<String, u32> = HashMap::new();
-        let mut global_image_id = 0;
+        let mut registry = self
+            .embedded_image_registry
+            .lock()
+            .expect("Mutex poisoned")
+            .clone();
 
         for worksheet in &mut self.worksheets {
-            if worksheet.embedded_images.is_empty() {
-                continue;
-            }
-
-            let mut global_embedded_image_ids = vec![];
-            for image in &worksheet.embedded_images {
-                let image_id = match image_ids.get(&image.hash) {
-                    Some(image_id) => *image_id,
-                    None => {
-                        global_image_id += 1;
-                        embedded_images.push(image.clone());
-                        image_ids.insert(image.hash.clone(), global_image_id);
-                        global_image_id
-                    }
-                };
-
-                global_embedded_image_ids.push(image_id);
-            }
-
-            worksheet.global_embedded_image_indices = global_embedded_image_ids;
+            worksheet.global_embedded_image_indices = worksheet
+                .embedded_images
+                .iter()
+                .map(|image| registry.image_id(image))
+                .collect();
         }
 
-        self.embedded_images = embedded_images;
+        self.embedded_images = registry.images;
     }
 
     // Convert the images in the workbooks into drawing files and rel links.
@@ -4040,6 +4030,11 @@ impl Workbook {
     ) -> Result<PackagerOptions, XlsxError> {
         package_options.doc_security = self.read_only_mode;
         package_options.num_embedded_images = self.embedded_images.len() as u32;
+
+        if !self.embedded_images.is_empty() {
+            package_options.has_metadata = true;
+            package_options.has_embedded_images = true;
+        }
         package_options.num_pivot_caches = self.pivot_caches.len() as u16;
 
         let mut defined_names = self.user_defined_names.clone();
@@ -4080,12 +4075,8 @@ impl Workbook {
                 package_options.has_dynamic_functions = true;
             }
 
-            if !worksheet.embedded_images.is_empty() {
-                package_options.has_metadata = true;
-                package_options.has_embedded_images = true;
-                if worksheet.has_embedded_image_descriptions {
-                    package_options.has_embedded_image_descriptions = true;
-                }
+            if worksheet.has_embedded_image_descriptions {
+                package_options.has_embedded_image_descriptions = true;
             }
 
             if worksheet.has_vml || worksheet.has_header_footer_images() {

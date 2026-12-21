@@ -732,6 +732,67 @@ mod workbook_tests {
         Ok(())
     }
 
+    // Test embedded images in a workbook with standard and "constant memory"
+    // worksheets. The "constant memory" images get workbook ids when they are
+    // written, so they come first, and the standard worksheet images are
+    // added after them without duplicates.
+    #[test]
+    #[cfg(feature = "constant_memory")]
+    fn test_embedded_images_constant_memory() -> Result<(), XlsxError> {
+        use crate::Image;
+        use std::io::Read;
+
+        let red = Image::new("tests/input/images/red.png")?;
+        let blue = Image::new("tests/input/images/blue.png")?;
+        let yellow = Image::new("tests/input/images/yellow.png")?;
+
+        let mut workbook = Workbook::new();
+
+        let worksheet = workbook.add_worksheet();
+        worksheet.embed_image(0, 0, &red)?;
+        worksheet.embed_image(1, 0, &yellow)?;
+
+        let worksheet = workbook.add_worksheet_with_constant_memory()?;
+        worksheet.embed_image(0, 0, &blue)?;
+        worksheet.embed_image(1, 0, &red)?;
+        worksheet.embed_image(2, 0, &blue)?;
+
+        let data = workbook.save_to_buffer()?;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(data))?;
+        let mut read_part = |name: &str| -> Result<String, XlsxError> {
+            let mut contents = String::new();
+            archive.by_name(name)?.read_to_string(&mut contents)?;
+            Ok(contents)
+        };
+
+        let sheet1 = read_part("xl/worksheets/sheet1.xml")?;
+        let sheet2 = read_part("xl/worksheets/sheet2.xml")?;
+        let image_rels = read_part("xl/richData/_rels/richValueRel.xml.rels")?;
+
+        // The images are blue (1) and red (2) from the "constant memory"
+        // worksheet, then yellow (3) from the standard worksheet.
+        assert!(sheet2.contains(r#"<c r="A1" t="e" vm="1">"#));
+        assert!(sheet2.contains(r#"<c r="A2" t="e" vm="2">"#));
+        assert!(sheet2.contains(r#"<c r="A3" t="e" vm="1">"#));
+        assert!(sheet1.contains(r#"<c r="A1" t="e" vm="2">"#));
+        assert!(sheet1.contains(r#"<c r="A2" t="e" vm="3">"#));
+        assert_eq!(3, image_rels.matches("<Relationship ").count());
+
+        // Check that the image files are stored in the same order.
+        for (i, filename) in ["blue.png", "red.png", "yellow.png"].iter().enumerate() {
+            let mut image_data = vec![];
+            archive
+                .by_name(&format!("xl/media/image{}.png", i + 1))?
+                .read_to_end(&mut image_data)?;
+            assert_eq!(
+                std::fs::read(format!("tests/input/images/{filename}"))?,
+                image_data
+            );
+        }
+
+        Ok(())
+    }
+
     // Test the active and selected worksheets with "streaming" worksheets. The
     // tab selection of a streaming worksheet is written before its data, so a
     // first streaming worksheet is active by default and no other worksheet

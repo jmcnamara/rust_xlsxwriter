@@ -9,6 +9,7 @@
 mod tests;
 
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::BufReader;
@@ -1258,4 +1259,32 @@ fn unpack_u32_from_be_bytes(data: &[u8], offset: usize) -> u32 {
 
 fn unpack_i32_from_le_bytes(data: &[u8], offset: usize) -> i32 {
     i32::from_le_bytes(data[offset..offset + 4].try_into().unwrap())
+}
+
+// -----------------------------------------------------------------------
+// EmbeddedImageRegistry.
+// -----------------------------------------------------------------------
+
+// A workbook registry of the unique embedded images and their workbook ids. It
+// is shared with "constant memory/streaming" worksheets since they write the
+// image id when the cell is written and before the workbook is saved.
+#[derive(Clone, Default)]
+pub(crate) struct EmbeddedImageRegistry {
+    image_ids: HashMap<String, u32>,
+    pub(crate) images: Vec<Image>,
+}
+
+impl EmbeddedImageRegistry {
+    // Get the 1-based workbook id of an image, adding it if it is new.
+    pub(crate) fn image_id(&mut self, image: &Image) -> u32 {
+        if let Some(image_id) = self.image_ids.get(&image.hash) {
+            return *image_id;
+        }
+
+        self.images.push(image.clone());
+        let image_id = self.images.len() as u32;
+        self.image_ids.insert(image.hash.clone(), image_id);
+
+        image_id
+    }
 }

@@ -12,7 +12,7 @@ use rust_xlsxwriter::{Image, Workbook, XlsxError};
 fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 
-    let worksheet = workbook.add_worksheet();
+    let worksheet = workbook.add_worksheet_with_constant_memory()?;
 
     let image = Image::new("tests/input/images/red.png")?;
 
@@ -30,6 +30,7 @@ fn test_optimize_embed_image02() {
         .set_name("embed_image02")
         .set_function(create_new_xlsx_file)
         .unique("optimize")
+        .ignore_worksheet_spans()
         .initialize();
 
     test_runner.assert_eq();

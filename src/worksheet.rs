@@ -1373,6 +1373,8 @@ use rust_decimal::prelude::{Decimal, ToPrimitive};
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
+use crate::image::EmbeddedImageRegistry;
+
 #[cfg(feature = "serde")]
 use crate::{
     deserialize_headers, serializer::SerializerState, CustomSerializeField,
@@ -1531,6 +1533,7 @@ pub struct Worksheet {
     pub(crate) has_embedded_image_descriptions: bool,
     pub(crate) embedded_images: Vec<Image>,
     pub(crate) global_embedded_image_indices: Vec<u32>,
+    pub(crate) workbook_embedded_images: Arc<Mutex<EmbeddedImageRegistry>>,
     pub(crate) vba_codename: Option<String>,
     pub(crate) note_authors: BTreeMap<String, usize>,
     pub(crate) vml_data_id: String,
@@ -1543,8 +1546,14 @@ pub struct Worksheet {
     pub(crate) workbook_xf_indices: Arc<RwLock<HashMap<Format, u32>>>,
     pub(crate) string_table: Arc<Mutex<SharedStringsTable>>,
 
-    pub(crate) has_workbook_global_xfs: bool,
+    // Flag to indicate independent local worksheet ids need to be mapped back
+    // to "global" workbook ids.
+    pub(crate) has_workbook_global_data: bool,
+
+    // Flag to indicate independent local worksheet SST ids need to be mapped
+    // back to "global" shared string table ids.
     pub(crate) has_workbook_global_sst: bool,
+
     pub(crate) background_image: Option<Image>,
 
     // These collections need to be reset on resave.
@@ -1886,6 +1895,7 @@ impl Worksheet {
             embedded_images: vec![],
             embedded_image_ids: HashMap::new(),
             global_embedded_image_indices: vec![],
+            workbook_embedded_images: Arc::new(Mutex::new(EmbeddedImageRegistry::default())),
             has_embedded_image_descriptions: false,
             has_sparklines: false,
             sparklines: vec![],
@@ -1935,7 +1945,7 @@ impl Worksheet {
             current_row: 0,
             workbook_xf_indices: Arc::new(RwLock::new(HashMap::new())),
             string_table: Arc::new(Mutex::new(SharedStringsTable::new())),
-            has_workbook_global_xfs: false,
+            has_workbook_global_data: false,
             has_workbook_global_sst: false,
 
             #[cfg(any(feature = "constant_memory", feature = "streaming"))]
@@ -5315,9 +5325,6 @@ impl Worksheet {
     /// [`Worksheet::insert_image()`] above for details on the supported image
     /// types.
     ///
-    /// Note, this method isn't currently supported in "constant memory" or
-    /// "streaming" mode.
-    ///
     /// # Parameters
     ///
     /// - `row`: The zero indexed row number.
@@ -5411,9 +5418,6 @@ impl Worksheet {
     /// useful if you want to center the image, set a cell border around it, or
     /// add a cell background color. See the [`Worksheet::embed_image()`]
     /// example above.
-    ///
-    /// Note, this method isn't currently supported in "constant memory" or
-    /// "streaming" mode.
     ///
     /// # Parameters
     ///
@@ -16547,27 +16551,28 @@ impl Worksheet {
     ) -> Result<&mut Worksheet, XlsxError> {
         self.allow_for_worksheet_only("Images")?;
 
-        // Embedded images aren't currently supported in "constant memory" or
-        // "streaming" mode since the image index isn't known until save time.
-        if self.use_constant_memory {
-            return Err(XlsxError::ParameterError(
-                "Embedded images aren't supported in 'constant memory' or 'streaming' mode."
-                    .to_string(),
-            ));
-        }
-
         // Check row and columns are in the allowed range.
         if !self.check_dimensions(row, col) {
             return Err(XlsxError::RowColumnLimitError);
         }
 
-        let image_id = match self.embedded_image_ids.get(&image.hash) {
-            Some(image_id) => *image_id,
-            None => {
-                let image_id = self.embedded_image_ids.len() as u32;
-                self.embedded_image_ids.insert(image.hash.clone(), image_id);
-                self.embedded_images.push(image.clone());
-                image_id
+        // "Constant memory" and "streaming" worksheets store the workbook image
+        // id when the cell is written. Other worksheets store a local id which
+        // is mapped to the workbook id at save time.
+        let image_id = if self.has_workbook_global_data {
+            self.workbook_embedded_images
+                .lock()
+                .expect("Mutex poisoned")
+                .image_id(image)
+        } else {
+            match self.embedded_image_ids.get(&image.hash) {
+                Some(image_id) => *image_id,
+                None => {
+                    let image_id = self.embedded_image_ids.len() as u32;
+                    self.embedded_image_ids.insert(image.hash.clone(), image_id);
+                    self.embedded_images.push(image.clone());
+                    image_id
+                }
             }
         };
 
@@ -17204,7 +17209,7 @@ impl Worksheet {
     // a copy) or from a local lookup that we will reconcile with the parent
     // workbook later.
     fn format_xf_index(&mut self, format: &Format) -> u32 {
-        if self.has_workbook_global_xfs {
+        if self.has_workbook_global_data {
             self.format_xf_index_global(format)
         } else {
             self.format_xf_index_local(format)
@@ -17252,7 +17257,7 @@ impl Worksheet {
 
     // Get the remapped local to global format index.
     fn get_global_xf_index(&self, xf_index: u32) -> u32 {
-        if self.has_workbook_global_xfs {
+        if self.has_workbook_global_data {
             xf_index
         } else {
             self.global_xf_indices[xf_index as usize]
@@ -18596,7 +18601,7 @@ impl Worksheet {
         use std::collections::hash_map::Entry;
         let mut number_formatters: HashMap<u32, NumberFormat> = HashMap::new();
 
-        if self.has_workbook_global_xfs {
+        if self.has_workbook_global_data {
             // If the xf are stored globally then we need to read them from the
             // workbook, with a read lock.
             let xf_formats = self.workbook_xf_indices.read().expect("RwLock poisoned");
@@ -20217,7 +20222,7 @@ impl Worksheet {
 
                     CellType::Error { value, xf_index } => {
                         let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
-                        let image_id = self.global_embedded_image_indices[*value as usize];
+                        let image_id = self.embedded_image_id(*value);
                         Self::write_error_cell(
                             &mut self.writer,
                             row_num + 1,
@@ -20474,7 +20479,7 @@ impl Worksheet {
 
                 CellType::Error { value, xf_index } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
-                    let image_id = self.global_embedded_image_indices[*value as usize];
+                    let image_id = self.embedded_image_id(*value);
                     Self::write_error_cell(
                         &mut self.single_row_buffer,
                         current_row + 1,
@@ -20498,6 +20503,16 @@ impl Worksheet {
         self.current_row = next_row;
 
         self.write_single_row_buffer()
+    }
+
+    // Get the workbook id of an embedded image from the cell value. "Constant
+    // memory" and "streaming" worksheets store the workbook id directly.
+    fn embedded_image_id(&self, value: u32) -> u32 {
+        if self.has_workbook_global_data {
+            value
+        } else {
+            self.global_embedded_image_indices[value as usize]
+        }
     }
 
     // Write the buffered row to the row writer in constant memory mode.
