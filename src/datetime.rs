@@ -1385,17 +1385,17 @@ impl ExcelDateTime {
     // Convert a Jiff civil `DateTime` to an Excel serial datetime.
     #[cfg(feature = "jiff")]
     pub(crate) fn jiff_datetime_to_excel(datetime: &jiff::civil::DateTime) -> f64 {
-        let date = Self::jiff_date_to_excel(&datetime.date());
-        let time = Self::jiff_time_to_excel(&datetime.time());
+        let date = Self::jiff_date_to_excel(datetime.date());
+        let time = Self::jiff_time_to_excel(datetime.time());
 
         date + time
     }
 
     // Convert a Jiff civil `Date` to an Excel serial datetime.
     #[cfg(feature = "jiff")]
-    pub(crate) fn jiff_date_to_excel(date: &jiff::civil::Date) -> f64 {
+    pub(crate) fn jiff_date_to_excel(date: jiff::civil::Date) -> f64 {
         let epoch = jiff::civil::date(1899, 12, 31);
-        let duration = *date - epoch;
+        let duration = date - epoch;
 
         let mut excel_date = f64::from(duration.get_days());
 
@@ -1410,9 +1410,9 @@ impl ExcelDateTime {
 
     // Convert a Jiff civil `Time` to an Excel serial datetime.
     #[cfg(feature = "jiff")]
-    pub(crate) fn jiff_time_to_excel(time: &jiff::civil::Time) -> f64 {
+    pub(crate) fn jiff_time_to_excel(time: jiff::civil::Time) -> f64 {
         let midnight = jiff::civil::time(0, 0, 0, 0);
-        let duration = *time - midnight;
+        let duration = time - midnight;
 
         duration.total(jiff::Unit::Millisecond).unwrap() / (24.0 * 60.0 * 60.0 * 1000.0)
     }
@@ -1571,7 +1571,7 @@ impl IntoExcelDateTime for &jiff::civil::DateTime {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoExcelDateTime for &jiff::civil::Date {
     fn to_excel_serial_date(&self) -> f64 {
-        ExcelDateTime::jiff_date_to_excel(self)
+        ExcelDateTime::jiff_date_to_excel(**self)
     }
 }
 
@@ -1579,7 +1579,7 @@ impl IntoExcelDateTime for &jiff::civil::Date {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoExcelDateTime for &jiff::civil::Time {
     fn to_excel_serial_date(&self) -> f64 {
-        ExcelDateTime::jiff_time_to_excel(self)
+        ExcelDateTime::jiff_time_to_excel(**self)
     }
 }
 
@@ -1595,7 +1595,7 @@ impl IntoExcelDateTime for jiff::civil::DateTime {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoExcelDateTime for jiff::civil::Date {
     fn to_excel_serial_date(&self) -> f64 {
-        ExcelDateTime::jiff_date_to_excel(self)
+        ExcelDateTime::jiff_date_to_excel(*self)
     }
 }
 
@@ -1603,7 +1603,7 @@ impl IntoExcelDateTime for jiff::civil::Date {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoExcelDateTime for jiff::civil::Time {
     fn to_excel_serial_date(&self) -> f64 {
-        ExcelDateTime::jiff_time_to_excel(self)
+        ExcelDateTime::jiff_time_to_excel(*self)
     }
 }
 

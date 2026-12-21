@@ -1390,7 +1390,7 @@ impl Workbook {
         #[cfg(feature = "test-resave")]
         {
             // Some test code to test double/multiple saves.
-            let file = std::fs::File::create(<&std::path::Path>::clone(&path.as_ref()))?;
+            let file = std::fs::File::create(path.as_ref())?;
             self.save_internal(file)?;
         }
 

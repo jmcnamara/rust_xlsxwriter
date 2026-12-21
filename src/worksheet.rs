@@ -22135,7 +22135,7 @@ impl IntoExcelData for &jiff::civil::Date {
         row: RowNum,
         col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
-        let number = ExcelDateTime::jiff_date_to_excel(self);
+        let number = ExcelDateTime::jiff_date_to_excel(*self);
         worksheet.store_datetime(row, col, number, None)
     }
 
@@ -22146,7 +22146,7 @@ impl IntoExcelData for &jiff::civil::Date {
         col: ColNum,
         format: &Format,
     ) -> Result<&'a mut Worksheet, XlsxError> {
-        let number = ExcelDateTime::jiff_date_to_excel(self);
+        let number = ExcelDateTime::jiff_date_to_excel(*self);
         worksheet.store_datetime(row, col, number, Some(format))
     }
 }
@@ -22160,7 +22160,7 @@ impl IntoExcelData for &jiff::civil::Time {
         row: RowNum,
         col: ColNum,
     ) -> Result<&mut Worksheet, XlsxError> {
-        let number = ExcelDateTime::jiff_time_to_excel(self);
+        let number = ExcelDateTime::jiff_time_to_excel(*self);
         worksheet.store_datetime(row, col, number, None)
     }
 
@@ -22171,7 +22171,7 @@ impl IntoExcelData for &jiff::civil::Time {
         col: ColNum,
         format: &Format,
     ) -> Result<&'a mut Worksheet, XlsxError> {
-        let number = ExcelDateTime::jiff_time_to_excel(self);
+        let number = ExcelDateTime::jiff_time_to_excel(*self);
         worksheet.store_datetime(row, col, number, Some(format))
     }
 }
@@ -22186,8 +22186,7 @@ impl IntoExcelData for Decimal {
     ) -> Result<&mut Worksheet, XlsxError> {
         let Some(number) = self.to_f64() else {
             return Err(XlsxError::ParameterError(format!(
-                "Cannot represent Decimal {:?} as an Excel f64 value.",
-                self
+                "Cannot represent Decimal {self:?} as an Excel f64 value."
             )));
         };
         worksheet.store_number(row, col, number, None)
@@ -22202,8 +22201,7 @@ impl IntoExcelData for Decimal {
     ) -> Result<&'a mut Worksheet, XlsxError> {
         let Some(number) = self.to_f64() else {
             return Err(XlsxError::ParameterError(format!(
-                "Cannot represent Decimal {:?} as an Excel f64 value.",
-                self
+                "Cannot represent Decimal {self:?} as an Excel f64 value."
             )));
         };
         worksheet.store_number(row, col, number, Some(format))

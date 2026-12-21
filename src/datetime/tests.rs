@@ -2410,7 +2410,7 @@ mod datetime_tests {
             let (year, month, day, expected) = test_data;
 
             let d = jiff::civil::date(year, month, day);
-            assert_eq!(ExcelDateTime::jiff_date_to_excel(&d), expected);
+            assert_eq!(ExcelDateTime::jiff_date_to_excel(d), expected);
         }
     }
 
@@ -2523,7 +2523,7 @@ mod datetime_tests {
         for test_data in times {
             let (hour, min, seconds, millis, expected) = test_data;
             let time = jiff::civil::time(hour, min, seconds, millis * 1_000_000);
-            let mut diff = ExcelDateTime::jiff_time_to_excel(&time) - expected;
+            let mut diff = ExcelDateTime::jiff_time_to_excel(time) - expected;
             diff = diff.abs();
             assert!(diff < 0.00000000001);
         }

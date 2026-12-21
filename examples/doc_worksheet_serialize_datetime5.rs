@@ -11,6 +11,7 @@ use serde::Serialize;
 
 fn main() {
     #[derive(Serialize)]
+    #[allow(dead_code)]
     struct Student {
         full_name: String,
 

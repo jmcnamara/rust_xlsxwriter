@@ -59,7 +59,7 @@ fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
         },
     ];
 
-    worksheet.serialize_headers(0, 0, &data.get(0).unwrap())?;
+    worksheet.serialize_headers(0, 0, &data.first().unwrap())?;
     worksheet.serialize(&data)?;
 
     workbook.save(filename)?;
@@ -100,7 +100,7 @@ fn create_new_xlsx_file_3(filename: &str) -> Result<(), XlsxError> {
         },
     ];
 
-    worksheet.serialize_headers(0, 0, &data.get(0).unwrap())?;
+    worksheet.serialize_headers(0, 0, &data.first().unwrap())?;
     worksheet.serialize(&data)?;
 
     workbook.save(filename)?;
@@ -648,7 +648,7 @@ fn create_new_xlsx_file_16(filename: &str) -> Result<(), XlsxError> {
         },
     ];
 
-    worksheet.serialize_headers(0, 0, &data.get(0).unwrap())?;
+    worksheet.serialize_headers(0, 0, &data.first().unwrap())?;
     worksheet.serialize(&data)?;
 
     workbook.save(filename)?;
@@ -692,7 +692,7 @@ fn create_new_xlsx_file_17(filename: &str) -> Result<(), XlsxError> {
         },
     ];
 
-    worksheet.serialize_headers(0, 0, &data.get(0).unwrap())?;
+    worksheet.serialize_headers(0, 0, &data.first().unwrap())?;
     worksheet.serialize(&data)?;
 
     workbook.save(filename)?;

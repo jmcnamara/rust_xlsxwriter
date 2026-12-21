@@ -6746,7 +6746,7 @@ impl From<jiff::civil::DateTime> for ConditionalFormatValue {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl From<jiff::civil::Date> for ConditionalFormatValue {
     fn from(value: jiff::civil::Date) -> ConditionalFormatValue {
-        let value = ExcelDateTime::jiff_date_to_excel(&value).to_string();
+        let value = ExcelDateTime::jiff_date_to_excel(value).to_string();
         ConditionalFormatValue::new_from_string(value)
     }
 }
@@ -6755,7 +6755,7 @@ impl From<jiff::civil::Date> for ConditionalFormatValue {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl From<jiff::civil::Time> for ConditionalFormatValue {
     fn from(value: jiff::civil::Time) -> ConditionalFormatValue {
-        let value = ExcelDateTime::jiff_time_to_excel(&value).to_string();
+        let value = ExcelDateTime::jiff_time_to_excel(value).to_string();
         ConditionalFormatValue::new_from_string(value)
     }
 }

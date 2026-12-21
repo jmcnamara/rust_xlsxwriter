@@ -12,6 +12,7 @@ use rust_xlsxwriter::utility::serialize_datetime_to_excel;
 
 fn main() {
     #[derive(Serialize)]
+    #[allow(dead_code)]
     struct Student {
         full_name: String,
 

@@ -1439,7 +1439,7 @@ impl IntoDataValidationValue for jiff::civil::DateTime {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoDataValidationValue for jiff::civil::Date {
     fn to_string_value(&self) -> String {
-        ExcelDateTime::jiff_date_to_excel(self).to_string()
+        ExcelDateTime::jiff_date_to_excel(*self).to_string()
     }
 }
 
@@ -1447,7 +1447,7 @@ impl IntoDataValidationValue for jiff::civil::Date {
 #[cfg_attr(docsrs, doc(cfg(feature = "jiff")))]
 impl IntoDataValidationValue for jiff::civil::Time {
     fn to_string_value(&self) -> String {
-        ExcelDateTime::jiff_time_to_excel(self).to_string()
+        ExcelDateTime::jiff_time_to_excel(*self).to_string()
     }
 }
 

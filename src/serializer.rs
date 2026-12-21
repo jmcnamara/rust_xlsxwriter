@@ -1949,7 +1949,7 @@
 //! fields into a dynamically sized map. However, a struct that contains a map
 //! field can be serialized if the field is omitted via one of the [field
 //! skipping](#skipping-fields-when-serializing) methods such as the
-//! `#[serde(skip)]`,`#[xlsx(skip)] or [`CustomSerializeField::skip()`]; or by
+//! `#[serde(skip)]`, `#[xlsx(skip)]` or [`CustomSerializeField::skip()`]; or by
 //! excluding it via [`SerializeFieldOptions::use_custom_headers_only()`].
 //!
 //! [`flatten`]: https://serde.rs/field-attrs.html#flatten
