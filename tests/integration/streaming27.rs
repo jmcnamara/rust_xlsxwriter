@@ -26,7 +26,6 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
-// Streaming worksheets don't support tab selection.
 #[test]
 fn test_streaming27() {
     let test_runner = common::TestRunner::new()

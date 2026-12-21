@@ -72,7 +72,6 @@ fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
-// Streaming worksheets don't support tab selection.
 #[test]
 fn test_streaming23_1() {
     let test_runner = common::TestRunner::new()
@@ -85,7 +84,6 @@ fn test_streaming23_1() {
     test_runner.cleanup();
 }
 
-// Streaming worksheets don't support tab selection.
 #[test]
 fn test_streaming23_2() {
     let test_runner = common::TestRunner::new()

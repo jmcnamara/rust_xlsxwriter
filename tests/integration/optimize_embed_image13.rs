@@ -36,12 +36,57 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
+// Test with "constant memory" worksheets pushed onto the workbook.
+fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
+    let mut workbook = Workbook::new();
+
+    let red = Image::new("tests/input/images/red.png")?;
+    let blue = Image::new("tests/input/images/blue.png")?;
+    let yellow = Image::new("tests/input/images/yellow.png")?;
+
+    let mut worksheet1 = workbook.new_worksheet_with_constant_memory()?;
+    worksheet1.embed_image(0, 0, &red)?;
+    worksheet1.embed_image(2, 0, &blue)?;
+    worksheet1.embed_image(4, 0, &yellow)?;
+
+    let mut worksheet2 = workbook.new_worksheet_with_constant_memory()?;
+    worksheet2.embed_image(0, 0, &yellow)?;
+    worksheet2.embed_image(2, 0, &red)?;
+    worksheet2.embed_image(4, 0, &blue)?;
+
+    let mut worksheet3 = workbook.new_worksheet_with_constant_memory()?;
+    worksheet3.embed_image(0, 0, &blue)?;
+    worksheet3.embed_image(2, 0, &yellow)?;
+    worksheet3.embed_image(4, 0, &red)?;
+
+    workbook.push_worksheet(worksheet1);
+    workbook.push_worksheet(worksheet2);
+    workbook.push_worksheet(worksheet3);
+
+    workbook.save(filename)?;
+
+    Ok(())
+}
+
 #[test]
 fn test_optimize_embed_image13() {
     let test_runner = common::TestRunner::new()
         .set_name("embed_image13")
         .set_function(create_new_xlsx_file)
         .unique("optimize")
+        .ignore_worksheet_spans()
+        .initialize();
+
+    test_runner.assert_eq();
+    test_runner.cleanup();
+}
+
+#[test]
+fn test_optimize_embed_image13_2() {
+    let test_runner = common::TestRunner::new()
+        .set_name("embed_image13")
+        .set_function(create_new_xlsx_file_2)
+        .unique("optimize_2")
         .ignore_worksheet_spans()
         .initialize();
 

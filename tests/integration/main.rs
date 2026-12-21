@@ -1289,6 +1289,20 @@ mod streaming33;
 #[cfg(feature = "streaming")]
 mod streaming34;
 #[cfg(feature = "streaming")]
+mod streaming_autofilter01;
+#[cfg(feature = "streaming")]
+mod streaming_autofit02;
+#[cfg(feature = "streaming")]
+mod streaming_autofit04;
+#[cfg(feature = "streaming")]
+mod streaming_autofit08;
+#[cfg(feature = "streaming")]
+mod streaming_chart_bar01;
+#[cfg(feature = "streaming")]
+mod streaming_cond_format01;
+#[cfg(feature = "streaming")]
+mod streaming_data_validation01;
+#[cfg(feature = "streaming")]
 mod streaming_embed_image01;
 #[cfg(feature = "streaming")]
 mod streaming_embed_image04;
@@ -1300,6 +1314,34 @@ mod streaming_embed_image13;
 mod streaming_firstsheet01;
 #[cfg(feature = "streaming")]
 mod streaming_firstsheet02;
+#[cfg(feature = "streaming")]
+mod streaming_image01;
+#[cfg(feature = "streaming")]
+mod streaming_outline01;
+#[cfg(feature = "streaming")]
+mod streaming_outline02;
+#[cfg(feature = "streaming")]
+mod streaming_outline03;
+#[cfg(feature = "serde")]
+#[cfg(feature = "streaming")]
+mod streaming_serde06;
+#[cfg(feature = "serde")]
+#[cfg(feature = "streaming")]
+mod streaming_serde12;
+#[cfg(feature = "serde")]
+#[cfg(feature = "streaming")]
+mod streaming_serde16;
+#[cfg(feature = "serde")]
+#[cfg(feature = "streaming")]
+mod streaming_serde21;
+#[cfg(feature = "streaming")]
+mod streaming_table01;
+#[cfg(feature = "streaming")]
+mod streaming_table04;
+#[cfg(feature = "streaming")]
+mod streaming_table10;
+#[cfg(feature = "streaming")]
+mod streaming_table18;
 mod styles01;
 mod styles02;
 mod tab_color01;
