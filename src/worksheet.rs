@@ -1530,7 +1530,6 @@ pub struct Worksheet {
     pub(crate) shapes: BTreeMap<(RowNum, ColNum, u32, u32), Shape>,
     pub(crate) tables: Vec<Table>,
     pub(crate) pivot_tables: Vec<PivotTable>,
-    pub(crate) has_embedded_image_descriptions: bool,
     pub(crate) embedded_images: Vec<Image>,
     pub(crate) global_embedded_image_indices: Vec<u32>,
     pub(crate) workbook_embedded_images: Arc<Mutex<EmbeddedImageRegistry>>,
@@ -1896,7 +1895,6 @@ impl Worksheet {
             embedded_image_ids: HashMap::new(),
             global_embedded_image_indices: vec![],
             workbook_embedded_images: Arc::new(Mutex::new(EmbeddedImageRegistry::default())),
-            has_embedded_image_descriptions: false,
             has_sparklines: false,
             sparklines: vec![],
             vba_codename: None,
@@ -16577,11 +16575,6 @@ impl Worksheet {
                 }
             }
         };
-
-        // Check for alt text in the image.
-        if !image.alt_text.is_empty() {
-            self.has_embedded_image_descriptions = true;
-        }
 
         // Store the used image type for the Content Type file.
         self.image_types[image.image_type.clone() as usize] = true;

@@ -61,15 +61,25 @@ impl RichValue<'_> {
 
         xml_start_tag(&mut self.writer, "rvData", &attributes);
 
+        // Images with and without alt text use different structures, in the
+        // order they are first used. See RichValueStructure.
+        let first_has_alt_text = self
+            .embedded_images
+            .first()
+            .is_some_and(|image| !image.alt_text.is_empty());
+
         for (index, image) in self.embedded_images.iter().enumerate() {
+            let has_alt_text = !image.alt_text.is_empty();
+            let structure = usize::from(has_alt_text != first_has_alt_text);
+
             // Write the <rv> element.
-            self.write_rv(index, image);
+            self.write_rv(index, image, structure);
         }
     }
 
     // Write the <rv> element.
-    fn write_rv(&mut self, index: usize, image: &Image) {
-        let attributes = [("s", "0")];
+    fn write_rv(&mut self, index: usize, image: &Image, structure: usize) {
+        let attributes = [("s", structure.to_string())];
         let mut value = "5";
 
         if image.decorative {

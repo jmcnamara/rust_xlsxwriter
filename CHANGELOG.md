@@ -5,6 +5,16 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.108.0] - Unreleased
+
+### Fixed
+
+- Fixed [`Worksheet::embed_image()`] where Excel reported an error when some,
+  but not all, embedded images had alt text. See [Issue #249].
+
+  [Issue #249]: https://github.com/jmcnamara/rust_xlsxwriter/issues/249
+
+
 ## [0.107.0] - 2026-12-21
 
 ### Added

@@ -892,7 +892,7 @@ impl<W: Write + Send> Packager<W> {
     ) -> Result<(), XlsxError> {
         self.write_rich_value_file(workbook)?;
         self.write_rich_value_types_file()?;
-        self.write_rich_value_structure_file(options)?;
+        self.write_rich_value_structure_file(workbook)?;
         self.write_rich_value_rel_file(options)?;
 
         Ok(())
@@ -925,13 +925,8 @@ impl<W: Write + Send> Packager<W> {
     }
 
     // Write the rdrichvaluestructure.xml file.
-    fn write_rich_value_structure_file(
-        &mut self,
-        options: &PackagerOptions,
-    ) -> Result<(), XlsxError> {
-        let mut rich_value_structure = RichValueStructure::new();
-        rich_value_structure.has_embedded_image_descriptions =
-            options.has_embedded_image_descriptions;
+    fn write_rich_value_structure_file(&mut self, workbook: &Workbook) -> Result<(), XlsxError> {
+        let mut rich_value_structure = RichValueStructure::new(&workbook.embedded_images);
 
         self.zip
             .start_file("xl/richData/rdrichvaluestructure.xml", self.zip_options)?;
@@ -1278,7 +1273,6 @@ pub(crate) struct PackagerOptions {
     pub(crate) image_types: [bool; NUM_IMAGE_FORMATS],
     pub(crate) properties: DocProperties,
     pub(crate) num_embedded_images: u32,
-    pub(crate) has_embedded_image_descriptions: bool,
     pub(crate) feature_property_bags: HashSet<FeaturePropertyBagTypes>,
     pub(crate) custom_ui_parts: Vec<&'static str>,
 }
@@ -1308,7 +1302,6 @@ impl PackagerOptions {
             image_types: [false; NUM_IMAGE_FORMATS],
             properties: DocProperties::new(),
             num_embedded_images: 0,
-            has_embedded_image_descriptions: false,
             feature_property_bags: HashSet::new(),
             custom_ui_parts: vec![],
         }

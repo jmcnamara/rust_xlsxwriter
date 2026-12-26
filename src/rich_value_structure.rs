@@ -6,11 +6,13 @@
 
 use std::io::Cursor;
 
+use crate::Image;
+
 use crate::xmlwriter::{xml_declaration, xml_empty_tag, xml_end_tag, xml_start_tag};
 
 pub struct RichValueStructure {
     pub(crate) writer: Cursor<Vec<u8>>,
-    pub(crate) has_embedded_image_descriptions: bool,
+    structures: Vec<bool>,
 }
 
 impl RichValueStructure {
@@ -19,13 +21,20 @@ impl RichValueStructure {
     // -----------------------------------------------------------------------
 
     // Create a new RichValueStructure struct.
-    pub(crate) fn new() -> RichValueStructure {
+    pub(crate) fn new(embedded_images: &[Image]) -> RichValueStructure {
         let writer = Cursor::new(Vec::with_capacity(2048));
 
-        RichValueStructure {
-            writer,
-            has_embedded_image_descriptions: false,
+        // Excel uses one structure for images with alt text and another for
+        // images without, in the order they are first used.
+        let mut structures = vec![];
+        for image in embedded_images {
+            let has_alt_text = !image.alt_text.is_empty();
+            if !structures.contains(&has_alt_text) {
+                structures.push(has_alt_text);
+            }
         }
+
+        RichValueStructure { writer, structures }
     }
 
     // -----------------------------------------------------------------------
@@ -50,17 +59,19 @@ impl RichValueStructure {
                 "xmlns",
                 "http://schemas.microsoft.com/office/spreadsheetml/2017/richdata",
             ),
-            ("count", "1"),
+            ("count", &self.structures.len().to_string()),
         ];
 
         xml_start_tag(&mut self.writer, "rvStructures", &attributes);
 
-        // Write the <s> element.
-        self.write_s();
+        for has_alt_text in self.structures.clone() {
+            // Write the <s> element.
+            self.write_s(has_alt_text);
+        }
     }
 
     // Write the <s> element.
-    fn write_s(&mut self) {
+    fn write_s(&mut self, has_alt_text: bool) {
         let attributes = [("t", "_localImage")];
 
         xml_start_tag(&mut self.writer, "s", &attributes);
@@ -69,7 +80,7 @@ impl RichValueStructure {
         self.write_k("_rvRel:LocalImageIdentifier", "i");
         self.write_k("CalcOrigin", "i");
 
-        if self.has_embedded_image_descriptions {
+        if has_alt_text {
             // Write the <k> element for embedded image descriptions.
             self.write_k("Text", "s");
         }

@@ -4075,10 +4075,6 @@ impl Workbook {
                 package_options.has_dynamic_functions = true;
             }
 
-            if worksheet.has_embedded_image_descriptions {
-                package_options.has_embedded_image_descriptions = true;
-            }
-
             if worksheet.has_vml || worksheet.has_header_footer_images() {
                 package_options.has_vml = true;
             }
