@@ -25,6 +25,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #251]: https://github.com/jmcnamara/rust_xlsxwriter/issues/251
 
+- Fixed [`Worksheet::filter_column()`] custom filters to hide the same rows as
+  Excel for columns with mixed text, numbers, dates and empty cells. See
+  [Issue #252].
+
+  [Issue #252]: https://github.com/jmcnamara/rust_xlsxwriter/issues/252
+
 
 ## [0.107.0] - 2026-12-21
 

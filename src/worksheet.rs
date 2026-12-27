@@ -16027,92 +16027,114 @@ impl Worksheet {
     //
     // Excel trims leading and trailing space and then does a lowercase
     // comparison. It also matches numbers against "numbers stored as strings".
-    // It also applies the comparison operators to strings. However, it doesn't
-    // apply the string criteria (like contains()) to numbers (unless they are
-    // stored as strings).
+    // Numbers, including dates, are only compared with number filter values and
+    // strings are only compared with string filter values, apart from the
+    // "numbers stored as strings" case. The string criteria (like contains())
+    // don't match numbers, unless they are stored as strings. The negative
+    // criteria (like "not equal to") match any cell that doesn't match the
+    // positive criteria, including numbers and empty cells.
     fn row_matches_custom_filter(
         &self,
         row_num: RowNum,
         col_num: ColNum,
         filter: &FilterData,
     ) -> bool {
-        if let Some(columns) = self.data_table.get(&row_num) {
-            if let Some(cell) = columns.get(&col_num) {
-                match cell {
-                    CellType::String { string, .. }
-                    | CellType::RichString {
-                        raw_string: string, ..
-                    } => {
-                        let cell_string = string.to_lowercase();
-                        let cell_string = cell_string.trim();
-                        let filter_string = filter.string.to_lowercase();
-                        let filter_string = filter_string.trim();
+        match filter.criteria {
+            FilterCriteria::NotEqualTo => {
+                !self.cell_matches_custom_filter(row_num, col_num, filter, FilterCriteria::EqualTo)
+            }
+            FilterCriteria::DoesNotContain => {
+                !self.cell_matches_custom_filter(row_num, col_num, filter, FilterCriteria::Contains)
+            }
+            FilterCriteria::DoesNotBeginWith => !self.cell_matches_custom_filter(
+                row_num,
+                col_num,
+                filter,
+                FilterCriteria::BeginsWith,
+            ),
+            FilterCriteria::DoesNotEndWith => {
+                !self.cell_matches_custom_filter(row_num, col_num, filter, FilterCriteria::EndsWith)
+            }
+            criteria => self.cell_matches_custom_filter(row_num, col_num, filter, criteria),
+        }
+    }
 
-                        match filter.criteria {
-                            FilterCriteria::EqualTo => return cell_string == filter_string,
-                            FilterCriteria::NotEqualTo => return cell_string != filter_string,
-                            FilterCriteria::LessThan => return cell_string < filter_string,
-                            FilterCriteria::GreaterThan => return cell_string > filter_string,
-                            FilterCriteria::LessThanOrEqualTo => {
-                                return cell_string <= filter_string
-                            }
-                            FilterCriteria::GreaterThanOrEqualTo => {
-                                return cell_string >= filter_string
-                            }
-                            FilterCriteria::EndsWith => {
-                                return cell_string.ends_with(filter_string)
-                            }
-                            FilterCriteria::DoesNotEndWith => {
-                                return !cell_string.ends_with(filter_string)
-                            }
-                            FilterCriteria::BeginsWith => {
-                                return cell_string.starts_with(filter_string)
-                            }
-                            FilterCriteria::DoesNotBeginWith => {
-                                return !cell_string.starts_with(filter_string)
-                            }
-                            FilterCriteria::Contains => return cell_string.contains(filter_string),
-                            FilterCriteria::DoesNotContain => {
-                                return !cell_string.contains(filter_string)
-                            }
-                        }
-                    }
-                    CellType::Number { number, .. } => {
-                        if filter.data_type == FilterDataType::Number {
-                            match filter.criteria {
-                                FilterCriteria::EqualTo => return *number == filter.number,
-                                FilterCriteria::LessThan => return *number < filter.number,
-                                FilterCriteria::NotEqualTo => return *number != filter.number,
-                                FilterCriteria::GreaterThan => return *number > filter.number,
-                                FilterCriteria::LessThanOrEqualTo => {
-                                    return *number <= filter.number
-                                }
-                                FilterCriteria::GreaterThanOrEqualTo => {
-                                    return *number >= filter.number
-                                }
-                                _ => {}
-                            }
-                        }
-                    }
-                    CellType::Blank { .. } => {
-                        // We need to handle "match non-blanks" as a special condition.
-                        // Excel converts this to a custom filter of `!= " "`.
-                        if filter.criteria == FilterCriteria::NotEqualTo && filter.string == " " {
-                            return false;
-                        }
-                    }
-                    _ => {
-                        // Any existing non-blank cell should match the "non-blanks" criteria
-                        // explained above.
-                        if filter.criteria == FilterCriteria::NotEqualTo && filter.string == " " {
-                            return true;
-                        }
-                    }
+    // Check if the data in a cell matches a positive custom filter criteria.
+    // See row_matches_custom_filter() above.
+    fn cell_matches_custom_filter(
+        &self,
+        row_num: RowNum,
+        col_num: ColNum,
+        filter: &FilterData,
+        criteria: FilterCriteria,
+    ) -> bool {
+        let filter_string = filter.string.to_lowercase();
+        let filter_string = filter_string.trim();
+
+        // Excel stores the filter value as a string so a string like "5" is
+        // treated the same as the number 5.
+        let filter_number = match filter.data_type {
+            FilterDataType::Number => Some(filter.number),
+            FilterDataType::String => filter_string
+                .parse::<f64>()
+                .ok()
+                .filter(|number| number.is_finite()),
+        };
+
+        let cell = self
+            .data_table
+            .get(&row_num)
+            .and_then(|columns| columns.get(&col_num));
+
+        match cell {
+            Some(
+                CellType::String { string, .. }
+                | CellType::InlineString { string, .. }
+                | CellType::RichString {
+                    raw_string: string, ..
+                },
+            ) => {
+                let cell_string = string.to_lowercase();
+                let cell_string = cell_string.trim();
+
+                match criteria {
+                    FilterCriteria::EqualTo => cell_string == filter_string,
+                    FilterCriteria::BeginsWith => cell_string.starts_with(filter_string),
+                    FilterCriteria::EndsWith => cell_string.ends_with(filter_string),
+                    FilterCriteria::Contains => cell_string.contains(filter_string),
+
+                    // Strings aren't compared with number filter values.
+                    _ if filter_number.is_some() => false,
+
+                    FilterCriteria::LessThan => cell_string < filter_string,
+                    FilterCriteria::GreaterThan => cell_string > filter_string,
+                    FilterCriteria::LessThanOrEqualTo => cell_string <= filter_string,
+                    FilterCriteria::GreaterThanOrEqualTo => cell_string >= filter_string,
+                    _ => false,
                 }
             }
-        }
+            Some(CellType::Number { number, .. } | CellType::DateTime { number, .. }) => {
+                let Some(filter_number) = filter_number else {
+                    return false;
+                };
 
-        false
+                match criteria {
+                    FilterCriteria::EqualTo => *number == filter_number,
+                    FilterCriteria::LessThan => *number < filter_number,
+                    FilterCriteria::GreaterThan => *number > filter_number,
+                    FilterCriteria::LessThanOrEqualTo => *number <= filter_number,
+                    FilterCriteria::GreaterThanOrEqualTo => *number >= filter_number,
+                    _ => false,
+                }
+            }
+            // An empty cell only matches an empty string, such as the " " used
+            // by Excel in the "not equal to blank" filter.
+            None | Some(CellType::Blank { .. }) => {
+                criteria == FilterCriteria::EqualTo && filter_string.is_empty()
+            }
+            // We don't currently try to match any other data types.
+            _ => false,
+        }
     }
 
     // Process pagebreaks to sort them, remove duplicates and check the number
