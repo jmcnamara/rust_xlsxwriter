@@ -249,7 +249,7 @@ use crate::shared_strings_table::SharedStringsTable;
 use crate::theme::{THEME_XML_2007, THEME_XML_2023};
 use crate::worksheet::Worksheet;
 
-use crate::image::EmbeddedImageRegistry;
+use crate::image::{EmbeddedImage, EmbeddedImageRegistry};
 use crate::{
     utility, Border, Chart, ChartRange, ChartRangeCacheData, ColNum, Color, DefinedName,
     DefinedNameType, DocProperties, Fill, Font, FontScheme, FormatPattern, Image, RowNum, Visible,
@@ -342,6 +342,7 @@ pub struct Workbook {
     pub(crate) num_formats: Vec<String>,
     pub(crate) has_hyperlink_style: bool,
     pub(crate) embedded_images: Vec<Image>,
+    pub(crate) embedded_image_values: Vec<EmbeddedImage>,
     pub(crate) vba_project: Vec<u8>,
     pub(crate) vba_signature: Vec<u8>,
     pub(crate) vba_codename: Option<String>,
@@ -460,6 +461,7 @@ impl Workbook {
             string_table: Arc::new(Mutex::new(SharedStringsTable::new())),
             dxf_indices: HashMap::new(),
             embedded_images: vec![],
+            embedded_image_values: vec![],
             is_xlsm_file: false,
             vba_project: vec![],
             vba_signature: vec![],
@@ -3449,11 +3451,12 @@ impl Workbook {
             worksheet.global_embedded_image_indices = worksheet
                 .embedded_images
                 .iter()
-                .map(|image| registry.image_id(image))
+                .map(|image| registry.rich_value_id(image))
                 .collect();
         }
 
         self.embedded_images = registry.images;
+        self.embedded_image_values = registry.values;
     }
 
     // Convert the images in the workbooks into drawing files and rel links.
@@ -4030,6 +4033,7 @@ impl Workbook {
     ) -> Result<PackagerOptions, XlsxError> {
         package_options.doc_security = self.read_only_mode;
         package_options.num_embedded_images = self.embedded_images.len() as u32;
+        package_options.num_embedded_image_values = self.embedded_image_values.len() as u32;
 
         if !self.embedded_images.is_empty() {
             package_options.has_metadata = true;

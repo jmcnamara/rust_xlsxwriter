@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod rich_value_tests {
 
+    use crate::image::EmbeddedImageRegistry;
     use crate::rich_value::RichValue;
     use crate::rich_value_structure::RichValueStructure;
     use crate::test_functions::xml_to_vec;
@@ -18,9 +19,10 @@ mod rich_value_tests {
         let image = Image::new("tests/input/images/red.png")
             .unwrap()
             .set_alt_text("a_x0041_b");
-        let images = vec![image];
+        let mut registry = EmbeddedImageRegistry::default();
+        registry.rich_value_id(&image);
 
-        let mut rich_value = RichValue::new(&images);
+        let mut rich_value = RichValue::new(&registry.values);
 
         rich_value.assemble_xml_file();
 
@@ -52,9 +54,12 @@ mod rich_value_tests {
             .unwrap()
             .set_alt_text("Some alt text");
         let image3 = Image::new("tests/input/images/grey.png").unwrap();
-        let images = vec![image1, image2, image3];
+        let mut registry = EmbeddedImageRegistry::default();
+        registry.rich_value_id(&image1);
+        registry.rich_value_id(&image2);
+        registry.rich_value_id(&image3);
 
-        let mut rich_value = RichValue::new(&images);
+        let mut rich_value = RichValue::new(&registry.values);
 
         rich_value.assemble_xml_file();
 
@@ -84,7 +89,7 @@ mod rich_value_tests {
 
         assert_eq!(expected, got);
 
-        let mut rich_value_structure = RichValueStructure::new(&images);
+        let mut rich_value_structure = RichValueStructure::new(&registry.values);
 
         rich_value_structure.assemble_xml_file();
 
@@ -105,6 +110,50 @@ mod rich_value_tests {
                 <k n="Text" t="s"/>
               </s>
             </rvStructures>
+            "#,
+        );
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_assemble_with_decorative() {
+        // Check for a separate value when the same image and alt text is used
+        // with a different decorative setting.
+        let image1 = Image::new("tests/input/images/red.png")
+            .unwrap()
+            .set_alt_text("Some alt text");
+        let image2 = image1.clone().set_decorative(true);
+        let image3 = image1.clone();
+
+        let mut registry = EmbeddedImageRegistry::default();
+        assert_eq!(1, registry.rich_value_id(&image1));
+        assert_eq!(2, registry.rich_value_id(&image2));
+        assert_eq!(1, registry.rich_value_id(&image3));
+        assert_eq!(1, registry.images.len());
+
+        let mut rich_value = RichValue::new(&registry.values);
+
+        rich_value.assemble_xml_file();
+
+        let got = xmlwriter::cursor_to_str(&rich_value.writer);
+        let got = xml_to_vec(got);
+
+        let expected = xml_to_vec(
+            r#"
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <rvData xmlns="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata" count="2">
+              <rv s="0">
+                <v>0</v>
+                <v>5</v>
+                <v>Some alt text</v>
+              </rv>
+              <rv s="0">
+                <v>0</v>
+                <v>6</v>
+                <v>Some alt text</v>
+              </rv>
+            </rvData>
             "#,
         );
 

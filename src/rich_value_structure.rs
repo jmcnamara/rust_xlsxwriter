@@ -6,7 +6,7 @@
 
 use std::io::Cursor;
 
-use crate::Image;
+use crate::image::EmbeddedImage;
 
 use crate::xmlwriter::{xml_declaration, xml_empty_tag, xml_end_tag, xml_start_tag};
 
@@ -21,14 +21,14 @@ impl RichValueStructure {
     // -----------------------------------------------------------------------
 
     // Create a new RichValueStructure struct.
-    pub(crate) fn new(embedded_images: &[Image]) -> RichValueStructure {
+    pub(crate) fn new(embedded_images: &[EmbeddedImage]) -> RichValueStructure {
         let writer = Cursor::new(Vec::with_capacity(2048));
 
         // Excel uses one structure for images with alt text and another for
         // images without, in the order they are first used.
         let mut structures = vec![];
-        for image in embedded_images {
-            let has_alt_text = !image.alt_text.is_empty();
+        for value in embedded_images {
+            let has_alt_text = !value.image.alt_text.is_empty();
             if !structures.contains(&has_alt_text) {
                 structures.push(has_alt_text);
             }

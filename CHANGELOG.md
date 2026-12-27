@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #249]: https://github.com/jmcnamara/rust_xlsxwriter/issues/249
 
+- Fixed [`Worksheet::embed_image()`] to keep the alt text and decorative
+  setting of each use of the same image. See [Issue #250].
+
+  [Issue #250]: https://github.com/jmcnamara/rust_xlsxwriter/issues/250
+
 
 ## [0.107.0] - 2026-12-21
 

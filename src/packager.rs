@@ -874,7 +874,7 @@ impl<W: Write + Send> Packager<W> {
         let mut metadata = Metadata::new();
         metadata.has_dynamic_functions = options.has_dynamic_functions;
         metadata.has_embedded_images = options.has_embedded_images;
-        metadata.num_embedded_images = options.num_embedded_images;
+        metadata.num_embedded_images = options.num_embedded_image_values;
 
         self.zip.start_file("xl/metadata.xml", self.zip_options)?;
 
@@ -900,7 +900,7 @@ impl<W: Write + Send> Packager<W> {
 
     // Write the rdrichvalue.xml file.
     fn write_rich_value_file(&mut self, workbook: &Workbook) -> Result<(), XlsxError> {
-        let mut rich_value = RichValue::new(&workbook.embedded_images);
+        let mut rich_value = RichValue::new(&workbook.embedded_image_values);
 
         self.zip
             .start_file("xl/richData/rdrichvalue.xml", self.zip_options)?;
@@ -926,7 +926,7 @@ impl<W: Write + Send> Packager<W> {
 
     // Write the rdrichvaluestructure.xml file.
     fn write_rich_value_structure_file(&mut self, workbook: &Workbook) -> Result<(), XlsxError> {
-        let mut rich_value_structure = RichValueStructure::new(&workbook.embedded_images);
+        let mut rich_value_structure = RichValueStructure::new(&workbook.embedded_image_values);
 
         self.zip
             .start_file("xl/richData/rdrichvaluestructure.xml", self.zip_options)?;
@@ -1273,6 +1273,7 @@ pub(crate) struct PackagerOptions {
     pub(crate) image_types: [bool; NUM_IMAGE_FORMATS],
     pub(crate) properties: DocProperties,
     pub(crate) num_embedded_images: u32,
+    pub(crate) num_embedded_image_values: u32,
     pub(crate) feature_property_bags: HashSet<FeaturePropertyBagTypes>,
     pub(crate) custom_ui_parts: Vec<&'static str>,
 }
@@ -1302,6 +1303,7 @@ impl PackagerOptions {
             image_types: [false; NUM_IMAGE_FORMATS],
             properties: DocProperties::new(),
             num_embedded_images: 0,
+            num_embedded_image_values: 0,
             feature_property_bags: HashSet::new(),
             custom_ui_parts: vec![],
         }

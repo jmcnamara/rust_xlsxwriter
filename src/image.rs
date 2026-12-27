@@ -883,6 +883,12 @@ impl Image {
         self.scale_height != 1.0 || self.scale_width != 1.0
     }
 
+    // Get the key for a unique embedded image based on the image data, alt text
+    // and decorative setting.
+    pub(crate) fn rich_value_key(&self) -> (String, String, bool) {
+        (self.hash.clone(), self.alt_text.clone(), self.decorative)
+    }
+
     // Get the image position string as used by header/footer VML.
     fn vml_position(&self) -> String {
         if self.is_header {
@@ -1267,24 +1273,54 @@ fn unpack_i32_from_le_bytes(data: &[u8], offset: usize) -> i32 {
 
 // A workbook registry of the unique embedded images and their workbook ids. It
 // is shared with "constant memory/streaming" worksheets since they write the
-// image id when the cell is written and before the workbook is saved.
+// rich value id when the cell is written and before the workbook is saved.
+//
+// Like Excel, each combination of image, alt text and decorative setting
+// is a separate rich value, but the image data is only stored once.
 #[derive(Clone, Default)]
 pub(crate) struct EmbeddedImageRegistry {
-    image_ids: HashMap<String, u32>,
+    image_indices: HashMap<String, u32>,
+    rich_value_ids: HashMap<(String, String, bool), u32>,
     pub(crate) images: Vec<Image>,
+    pub(crate) values: Vec<EmbeddedImage>,
 }
 
 impl EmbeddedImageRegistry {
-    // Get the 1-based workbook id of an image, adding it if it is new.
-    pub(crate) fn image_id(&mut self, image: &Image) -> u32 {
-        if let Some(image_id) = self.image_ids.get(&image.hash) {
-            return *image_id;
+    // Get the 1-based workbook id of an image rich value, or add it if new.
+    // This is the cell's "vm" index.
+    pub(crate) fn rich_value_id(&mut self, image: &Image) -> u32 {
+        let key = image.rich_value_key();
+
+        if let Some(rich_value_id) = self.rich_value_ids.get(&key) {
+            return *rich_value_id;
         }
 
-        self.images.push(image.clone());
-        let image_id = self.images.len() as u32;
-        self.image_ids.insert(image.hash.clone(), image_id);
+        let image_index = match self.image_indices.get(&image.hash) {
+            Some(image_index) => *image_index,
+            None => {
+                let image_index = self.images.len() as u32;
+                self.images.push(image.clone());
+                self.image_indices.insert(image.hash.clone(), image_index);
+                image_index
+            }
+        };
 
-        image_id
+        self.values.push(EmbeddedImage {
+            image_index,
+            image: image.clone(),
+        });
+
+        let rich_value_id = self.values.len() as u32;
+        self.rich_value_ids.insert(key, rich_value_id);
+
+        rich_value_id
     }
+}
+
+// The embedded image metadata. It holds the 0-based rich value index, and the
+// image with the cell's alt text and decorative setting.
+#[derive(Clone)]
+pub(crate) struct EmbeddedImage {
+    pub(crate) image_index: u32,
+    pub(crate) image: Image,
 }

@@ -8,7 +8,7 @@ mod tests;
 
 use std::io::Cursor;
 
-use crate::Image;
+use crate::image::EmbeddedImage;
 
 use crate::xmlwriter::{
     escape_xml_escapes, xml_data_element_only, xml_declaration, xml_end_tag, xml_start_tag,
@@ -16,7 +16,7 @@ use crate::xmlwriter::{
 
 pub struct RichValue<'a> {
     pub(crate) writer: Cursor<Vec<u8>>,
-    pub(crate) embedded_images: &'a Vec<Image>,
+    pub(crate) embedded_images: &'a [EmbeddedImage],
 }
 
 impl RichValue<'_> {
@@ -25,7 +25,7 @@ impl RichValue<'_> {
     // -----------------------------------------------------------------------
 
     // Create a new RichValue struct.
-    pub(crate) fn new(embedded_images: &Vec<Image>) -> RichValue<'_> {
+    pub(crate) fn new(embedded_images: &[EmbeddedImage]) -> RichValue<'_> {
         let writer = Cursor::new(Vec::with_capacity(2048));
 
         RichValue {
@@ -66,31 +66,32 @@ impl RichValue<'_> {
         let first_has_alt_text = self
             .embedded_images
             .first()
-            .is_some_and(|image| !image.alt_text.is_empty());
+            .is_some_and(|value| !value.image.alt_text.is_empty());
 
-        for (index, image) in self.embedded_images.iter().enumerate() {
-            let has_alt_text = !image.alt_text.is_empty();
+        for value in self.embedded_images {
+            let has_alt_text = !value.image.alt_text.is_empty();
             let structure = usize::from(has_alt_text != first_has_alt_text);
 
             // Write the <rv> element.
-            self.write_rv(index, image, structure);
+            self.write_rv(value, structure);
         }
     }
 
     // Write the <rv> element.
-    fn write_rv(&mut self, index: usize, image: &Image, structure: usize) {
+    fn write_rv(&mut self, value: &EmbeddedImage, structure: usize) {
+        let image = &value.image;
         let attributes = [("s", structure.to_string())];
-        let mut value = "5";
+        let mut calc_origin = "5";
 
         if image.decorative {
-            value = "6";
+            calc_origin = "6";
         }
 
         xml_start_tag(&mut self.writer, "rv", &attributes);
 
         // Write the <v> element.
-        self.write_v(&index.to_string());
-        self.write_v(value);
+        self.write_v(&value.image_index.to_string());
+        self.write_v(calc_origin);
 
         if !image.alt_text.is_empty() {
             self.write_v(&escape_xml_escapes(&image.alt_text));

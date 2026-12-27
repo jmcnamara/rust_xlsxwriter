@@ -1642,7 +1642,7 @@ pub struct Worksheet {
     has_x14_conditional_formats: bool,
     has_sparklines: bool,
     sparklines: Vec<Sparkline>,
-    embedded_image_ids: HashMap<String, u32>,
+    embedded_image_ids: HashMap<(String, String, bool), u32>,
     show_all_notes: bool,
     original_row_height: u32,
     default_col_width: u32,
@@ -16563,13 +16563,14 @@ impl Worksheet {
             self.workbook_embedded_images
                 .lock()
                 .expect("Mutex poisoned")
-                .image_id(image)
+                .rich_value_id(image)
         } else {
-            match self.embedded_image_ids.get(&image.hash) {
+            let key = image.rich_value_key();
+            match self.embedded_image_ids.get(&key) {
                 Some(image_id) => *image_id,
                 None => {
                     let image_id = self.embedded_image_ids.len() as u32;
-                    self.embedded_image_ids.insert(image.hash.clone(), image_id);
+                    self.embedded_image_ids.insert(key, image_id);
                     self.embedded_images.push(image.clone());
                     image_id
                 }
