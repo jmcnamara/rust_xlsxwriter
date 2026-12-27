@@ -382,6 +382,19 @@ impl Url {
         Ok(())
     }
 
+    // Get a copy of an object link, such as an image link, as a cell link.
+    // Embedded images store their links as cell hyperlinks so the anchor is
+    // written separately and not in the relationship target.
+    pub(crate) fn to_cell_link(&self) -> Result<Url, XlsxError> {
+        let mut url = Url::new(&self.original_url)
+            .set_text(&self.text)
+            .set_tip(&self.tool_tip);
+
+        url.initialize()?;
+
+        Ok(url)
+    }
+
     // This method handles a variety of different string processing required for
     // links and targets associated with Excel's urls/hyperlinks.
     pub(crate) fn parse_url(&mut self) -> Result<(), XlsxError> {

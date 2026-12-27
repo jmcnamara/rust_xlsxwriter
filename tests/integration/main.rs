@@ -645,6 +645,8 @@ mod embed_image15;
 mod embed_image16;
 mod embed_image17;
 mod embed_image18;
+mod embed_image19;
+mod embed_image20;
 mod escapes01;
 mod escapes02;
 mod escapes03;
@@ -756,6 +758,7 @@ mod hyperlink49;
 mod hyperlink50;
 mod hyperlink51;
 mod hyperlink52;
+mod hyperlink53;
 mod ignore_error01;
 mod ignore_error02;
 mod ignore_error03;
@@ -914,6 +917,16 @@ mod optimize_embed_image13;
 mod optimize_embed_image14;
 #[cfg(feature = "constant_memory")]
 mod optimize_embed_image15;
+#[cfg(feature = "constant_memory")]
+mod optimize_embed_image16;
+#[cfg(feature = "constant_memory")]
+mod optimize_embed_image17;
+#[cfg(feature = "constant_memory")]
+mod optimize_embed_image18;
+#[cfg(feature = "constant_memory")]
+mod optimize_embed_image19;
+#[cfg(feature = "constant_memory")]
+mod optimize_embed_image20;
 #[cfg(feature = "constant_memory")]
 mod optimize_outline01;
 #[cfg(feature = "constant_memory")]
@@ -1314,6 +1327,14 @@ mod streaming_embed_image04;
 mod streaming_embed_image10;
 #[cfg(feature = "streaming")]
 mod streaming_embed_image13;
+#[cfg(feature = "streaming")]
+mod streaming_embed_image16;
+#[cfg(feature = "streaming")]
+mod streaming_embed_image17;
+#[cfg(feature = "streaming")]
+mod streaming_embed_image18;
+#[cfg(feature = "streaming")]
+mod streaming_embed_image19;
 #[cfg(feature = "streaming")]
 mod streaming_firstsheet01;
 #[cfg(feature = "streaming")]

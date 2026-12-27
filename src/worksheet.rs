@@ -16580,9 +16580,12 @@ impl Worksheet {
         // Store the used image type for the Content Type file.
         self.image_types[image.image_type.clone() as usize] = true;
 
-        // Store the image hyperlink, if any.
+        // Store the image hyperlink, if any. It is written as a cell link but
+        // with the "display" attribute of an object link.
         if let Some(url) = &image.url {
-            self.hyperlinks.insert((row, col), url.clone());
+            let mut url = url.to_cell_link()?;
+            url.is_object_link = true;
+            self.hyperlinks.insert((row, col), url);
         }
 
         // Get the index of the format object, if any.
@@ -19809,9 +19812,16 @@ impl Worksheet {
                 }
 
                 if hyperlink.is_object_link {
+                    // Excel displays the link, without a "file:///" prefix, and
+                    // the anchor, if any.
+                    let mut display = hyperlink.link.replacen("file:///", "", 1);
+                    if !hyperlink.anchor.is_empty() {
+                        display = format!("{display} - {}", hyperlink.anchor);
+                    }
+
                     attributes.push((
                         "display",
-                        crate::xmlwriter::escape_attribute_escapes(&hyperlink.link).into_owned(),
+                        crate::xmlwriter::escape_attribute_escapes(&display).into_owned(),
                     ));
                 }
 

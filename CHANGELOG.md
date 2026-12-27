@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #250]: https://github.com/jmcnamara/rust_xlsxwriter/issues/250
 
+- Fixed [`Worksheet::embed_image()`] links to files or URLs with a cell
+  reference or anchor, so they match the links written by Excel. See
+  [Issue #251].
+
+  [Issue #251]: https://github.com/jmcnamara/rust_xlsxwriter/issues/251
+
 
 ## [0.107.0] - 2026-12-21
 
