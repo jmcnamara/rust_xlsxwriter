@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #253]: https://github.com/jmcnamara/rust_xlsxwriter/issues/253
 
+- Fixed issue in [`ChartDataLabel`] custom labels where the formatting wasn't
+  set correctly. See [Issue #254].
+
+  [Issue #254]: https://github.com/jmcnamara/rust_xlsxwriter/issues/254
+
 
 ## [0.107.0] - 2026-12-21
 

@@ -5065,7 +5065,7 @@ impl Chart {
         }
 
         // Write the main elements of a data label.
-        self.write_data_label(data_label);
+        self.write_data_label(data_label, false);
 
         xml_end_tag(&mut self.writer, "c:dLbls");
     }
@@ -5091,10 +5091,17 @@ impl Chart {
                 // Write the c:delete element.
                 self.write_delete();
             } else {
+                let has_text = !data_label.title.name.is_empty();
+                let has_formula = data_label.title.range.has_data();
+                let has_formatting = data_label.format.has_formatting();
+
                 // Add empty "c:spPr", as required, for Excel compatibility.
-                if !data_label.format.has_formatting() {
+                let mut write_empty_sp_pr = false;
+                if !has_formatting {
                     if let Some(font) = &data_label.font {
-                        if font.color.is_auto_or_default() {
+                        if has_formula {
+                            write_empty_sp_pr = true;
+                        } else if !has_text && font.color.is_auto_or_default() {
                             xml_empty_tag_only(&mut self.writer, "c:spPr");
                         }
                     }
@@ -5104,6 +5111,10 @@ impl Chart {
                 // to the title and/or the label.
                 let mut data_label = data_label.clone();
                 data_label.is_custom = true;
+
+                // Excel only writes the paragraph properties of the label text
+                // if the label has formatting.
+                data_label.title.ignore_rich_para = !has_formatting;
 
                 if let Some(font) = &mut data_label.font {
                     font.has_baseline = false;
@@ -5137,21 +5148,25 @@ impl Chart {
                 }
 
                 // Write the main elements of a data label.
-                self.write_data_label(&data_label);
+                self.write_data_label(&data_label, write_empty_sp_pr);
             }
 
             xml_end_tag(&mut self.writer, "c:dLbl");
         }
     }
 
-    fn write_data_label(&mut self, data_label: &ChartDataLabel) {
+    fn write_data_label(&mut self, data_label: &ChartDataLabel, write_empty_sp_pr: bool) {
         if !data_label.num_format.is_empty() {
             // Write the c:numFmt element.
             self.write_number_format(&data_label.num_format, false);
         }
 
         // Write the c:spPr formatting element.
-        self.write_sp_pr(&data_label.format);
+        if write_empty_sp_pr {
+            xml_empty_tag_only(&mut self.writer, "c:spPr");
+        } else {
+            self.write_sp_pr(&data_label.format);
+        }
 
         if let Some(font) = &data_label.font {
             // Write the c:txPr element.
@@ -9942,7 +9957,6 @@ impl ChartDataLabel {
         T: IntoChartFormat,
     {
         self.format = format.new_chart_format();
-        self.title.ignore_rich_para = false;
         self
     }
 
@@ -10280,7 +10294,6 @@ impl ChartDataLabel {
         T: IntoChartRange,
     {
         self.title.set_name(value);
-        self.title.ignore_rich_para = true;
         self.show_value = true;
         self
     }

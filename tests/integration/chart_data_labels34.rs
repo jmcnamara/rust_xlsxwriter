@@ -62,7 +62,6 @@ fn test_chart_data_labels34() {
     let test_runner = common::TestRunner::new()
         .set_name("chart_data_labels34")
         .set_function(create_new_xlsx_file)
-        .ignore_elements("xl/charts/chart1.xml", "<c:spPr/>")
         .initialize();
 
     test_runner.assert_eq();

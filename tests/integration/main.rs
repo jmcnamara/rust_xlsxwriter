@@ -321,6 +321,7 @@ mod chart_data_labels51;
 mod chart_data_labels52;
 mod chart_data_labels53;
 mod chart_data_labels54;
+mod chart_data_labels55;
 mod chart_date01;
 mod chart_date02;
 mod chart_date03;
