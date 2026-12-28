@@ -189,6 +189,7 @@ fn compare_xlsx_files(
     // Regexes used in the text cleaning.
     let spans = static_regex!(r#" spans="\d+:\d+""#);
     let digits = static_regex!(r"000000000000\d+");
+    let page_margins = static_regex!(r"<c:pageMargins[^>]*>");
     let utc_date = static_regex!(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z");
     let calc_para = static_regex!(r"<calcPr[^>]*>");
     let workbook_view = static_regex!(
@@ -384,7 +385,11 @@ fn compare_xlsx_files(
         // "0.75000000000000011" instead of "0.75". We simplify/round these to
         // make comparison easier.
         if filename.starts_with("xl/charts/chart") {
-            exp_xml_string = digits.replace_all(&exp_xml_string, "").to_string();
+            exp_xml_string = page_margins
+                .replace_all(&exp_xml_string, |caps: &regex::Captures| {
+                    digits.replace_all(&caps[0], "").to_string()
+                })
+                .to_string();
         }
 
         // The optional ryu crate adds a trailing ".0" at the end of integer

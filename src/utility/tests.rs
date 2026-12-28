@@ -772,4 +772,27 @@ mod utility_tests {
         assert_eq!(false, utility::is_valid_range("a1"));
         assert_eq!(false, utility::is_valid_range("1:3"));
     }
+
+    #[test]
+    fn test_format_number() {
+        // Check for the same number formatting as Excel, around the boundaries
+        // of the exponent form, and for negative numbers.
+        let tests = vec![
+            (0.0, "0"),
+            (0.1, "0.1"),
+            (0.01, "0.01"),
+            (0.005, "5.0000000000000001E-3"),
+            (0.001, "1E-3"),
+            (0.00099, "9.8999999999999999E-4"),
+            (-0.001, "-1E-3"),
+            (9999999999999990.0, "9999999999999990"),
+            (1e16, "1E+16"),
+            (-1e16, "-1E+16"),
+            (1e300, "1.0000000000000001E+300"),
+        ];
+
+        for (number, exp) in tests {
+            assert_eq!(exp, utility::format_number(number));
+        }
+    }
 }

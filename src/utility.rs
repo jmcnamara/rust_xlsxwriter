@@ -1462,6 +1462,39 @@ pub(crate) fn formula_to_string(formula: &str) -> String {
     formula
 }
 
+// Format a number for the XML output like Excel which uses "%.16G" but which
+// Rust doesn't have as a format option. We simulute it below.
+pub(crate) fn format_number(number: f64) -> String {
+    if is_exponent_number(number) {
+        format_exponent_number(number)
+    } else {
+        number.to_string()
+    }
+}
+
+// Format a number in the exponent form used by Excel. This is like the printf
+// "%.16G" format but without zero padding of the exponent.
+pub(crate) fn format_exponent_number(number: f64) -> String {
+    let string = format!("{number:.16E}");
+    let Some((mantissa, exponent)) = string.split_once('E') else {
+        return string;
+    };
+
+    let mantissa = mantissa.trim_end_matches('0').trim_end_matches('.');
+
+    if exponent.starts_with('-') {
+        format!("{mantissa}E{exponent}")
+    } else {
+        format!("{mantissa}E+{exponent}")
+    }
+}
+
+// Check if a number should be written in the exponent form used by Excel.
+pub(crate) fn is_exponent_number(number: f64) -> bool {
+    let number = number.abs();
+    number >= 1e16 || (number < 1e-2 && number != 0.0)
+}
+
 // Get default font metrics for a default column width.
 //
 // This function returns the font metrics (max_digit_width, padding,

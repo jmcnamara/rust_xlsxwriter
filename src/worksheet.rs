@@ -18293,13 +18293,13 @@ impl Worksheet {
                                     if cache.cache_type != ChartRangeCacheDataType::String {
                                         cache.cache_type = ChartRangeCacheDataType::Number;
                                     }
-                                    data.push(number.to_string());
+                                    data.push(utility::format_number(*number));
                                 }
                                 CellType::DateTime { number, .. } => {
                                     if cache.cache_type != ChartRangeCacheDataType::String {
                                         cache.cache_type = ChartRangeCacheDataType::Date;
                                     }
-                                    data.push(number.to_string());
+                                    data.push(utility::format_number(*number));
                                 }
 
                                 _ => data.push(String::new()),
@@ -20919,6 +20919,13 @@ impl Worksheet {
         number: f64,
         xf_index: u32,
     ) {
+        // Write the f64 in the simulated "%.16G" format used by Excel.
+        if utility::is_exponent_number(number) {
+            let number = utility::format_exponent_number(number);
+            Self::write_number_cell_value(writer, row, col_name, number, xf_index);
+            return;
+        }
+
         // Use the optional `zmij` or `ryu` crates to format f64 cell number
         // data as a string. Note, the the slightly faster `format_finite()`
         // buffer function is safe to use here since nan/inf numbers are
@@ -20932,6 +20939,18 @@ impl Worksheet {
         #[cfg(any(feature = "ryu", feature = "zmij"))]
         let number = buffer.format_finite(number);
 
+        Self::write_number_cell_value(writer, row, col_name, number, xf_index);
+    }
+
+    // Write the <c> element for a number that has been formatted, or that
+    // can be displayed, as a string.
+    fn write_number_cell_value<W: Write, T: std::fmt::Display>(
+        writer: &mut W,
+        row: RowNum,
+        col_name: &str,
+        number: T,
+        xf_index: u32,
+    ) {
         if xf_index > 0 {
             write!(
                 writer,

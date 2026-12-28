@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #252]: https://github.com/jmcnamara/rust_xlsxwriter/issues/252
 
+- Fixed [`Worksheet::write_number()`] so that very large or small numbers, such
+  as `1E300`, are written in the same exponent form as Excel. See [Issue #253].
+
+  [Issue #253]: https://github.com/jmcnamara/rust_xlsxwriter/issues/253
+
 
 ## [0.107.0] - 2026-12-21
 

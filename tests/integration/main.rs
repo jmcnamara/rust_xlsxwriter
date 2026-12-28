@@ -827,6 +827,7 @@ mod merge_range02;
 mod merge_range03;
 mod merge_range04;
 mod merge_range05;
+mod numbers01;
 mod object_position01;
 mod object_position02;
 mod object_position03;
