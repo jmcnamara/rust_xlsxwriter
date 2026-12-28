@@ -8,7 +8,7 @@
 use crate::common;
 use rust_xlsxwriter::{FontScheme, Format, Workbook, XlsxError};
 
-// Create a rust_xlsxwriter file to compare against an Excel file.
+// Test setting the default format and sizings.
 fn create_new_xlsx_file_1(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 

@@ -8765,8 +8765,8 @@ impl Worksheet {
     /// - `format`: The new default [`Format`] property for the worksheet.
     /// - `row_height`: The default row height in pixels.
     /// - `col_width`: The default column width in pixels. Only fonts that have
-    ///   the following column pixel width are supported: 56, 64, 72, 80, 96,
-    ///   104 and 120.
+    ///   the following column pixel width are supported: 56, 64, 72, 80, 88,
+    ///   96, 104, 120, 128 and 136.
     ///
     /// # Errors
     ///

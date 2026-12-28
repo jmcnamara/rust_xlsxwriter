@@ -8,7 +8,7 @@
 use crate::common;
 use rust_xlsxwriter::{worksheet::Worksheet, Format, Image, Workbook, XlsxError};
 
-// Test to demonstrate adding images to worksheets.
+// Test setting the default format and sizings.
 fn create_new_xlsx_file_1(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 
@@ -27,7 +27,7 @@ fn create_new_xlsx_file_1(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
-// Test to demonstrate adding images to worksheets.
+// Test setting the default format and sizings.
 fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 

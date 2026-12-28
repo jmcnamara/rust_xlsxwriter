@@ -2069,10 +2069,10 @@ impl Workbook {
     /// since the macOS versions use non-standard dimensions.
     ///
     /// Only fonts that have the following column pixel width are currently
-    /// supported: 56, 64, 72, 80, 96, 104 and 120. However, this should cover
-    /// the most common fonts that Excel uses. If you need to support a
-    /// different font/width combination please open a feature request in the
-    /// GitHub repository with a sample blank workbook.
+    /// supported: 56, 64, 72, 80, 88, 96, 104, 120, 128 and 136. However, this
+    /// should cover the most common fonts that Excel uses. If you need to
+    /// support a different font/width combination please open a feature
+    /// request in the GitHub repository with a sample blank workbook.
     ///
     /// This method must be called before adding any worksheets to the workbook
     /// so that the default format can be shared with new worksheets.
