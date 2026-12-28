@@ -761,11 +761,29 @@ mod worksheet_tests {
         let result = worksheet.add_table(0, 0, 2, 1, &table2);
         assert!(matches!(result, Err(XlsxError::TableRangeOverlaps(_, _))));
         assert!(!worksheet.data_table[&0].contains_key(&0));
-        assert_eq!(worksheet.table_cells.len(), 3);
+        assert_eq!(worksheet.table_ranges.len(), 1);
         assert_eq!(worksheet.tables.len(), 1);
 
         // The cells that didn't overlap, A1:A3, should still be available.
         worksheet.add_table(0, 0, 2, 0, &table).unwrap();
+    }
+
+    #[test]
+    fn test_add_table_with_multiple_overlaps() {
+        let mut worksheet = Worksheet::new();
+        let table = Table::new();
+
+        // B5:B6 and then A1:A2.
+        worksheet.add_table(4, 1, 5, 1, &table).unwrap();
+        worksheet.add_table(0, 0, 1, 0, &table).unwrap();
+
+        // Check for the table with the first overlapping cell, A1, in the
+        // error for a range, A1:B6, that overlaps both tables.
+        let result = worksheet.add_table(0, 0, 5, 1, &table);
+        let Err(XlsxError::TableRangeOverlaps(_, previous_range)) = result else {
+            panic!("expected XlsxError::TableRangeOverlaps");
+        };
+        assert_eq!(previous_range, "(0, 0, 1, 0) / A1:A2");
     }
 
     #[test]
@@ -784,7 +802,7 @@ mod worksheet_tests {
             Err(XlsxError::AutofilterRangeOverlaps(_, _))
         ));
         assert!(worksheet.data_table.is_empty());
-        assert!(worksheet.table_cells.is_empty());
+        assert!(worksheet.table_ranges.is_empty());
         assert_eq!(worksheet.cells_with_autofilter.len(), 1);
         assert!(worksheet.tables.is_empty());
 

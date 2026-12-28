@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #254]: https://github.com/jmcnamara/rust_xlsxwriter/issues/254
 
+- Fixed issue in [`Worksheet::add_table()`] where the memory used grew with the
+  number of cells in the table, particularly in constant memory mode. See
+  [Issue #261].
+
+  [Issue #261]: https://github.com/jmcnamara/rust_xlsxwriter/issues/261
+
 
 ## [0.107.0] - 2026-12-21
 

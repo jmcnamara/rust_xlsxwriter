@@ -1572,7 +1572,6 @@ pub struct Worksheet {
     merged_ranges: Vec<CellRange>,
     merged_cells: HashMap<(RowNum, ColNum), usize>,
     table_ranges: Vec<CellRange>,
-    table_cells: HashMap<(RowNum, ColNum), usize>,
     dimensions: CellRange,
     xf_indices: HashMap<Format, u32>,
 
@@ -1811,7 +1810,6 @@ impl Worksheet {
             tables: vec![],
             pivot_tables: vec![],
             table_ranges: vec![],
-            table_cells: HashMap::new(),
             default_format: Format::default(),
             xf_formats: vec![Format::default()],
             dxf_formats: vec![],
@@ -9313,20 +9311,25 @@ impl Worksheet {
         let cell_range = CellRange::new(first_row, first_col, last_row, last_col);
 
         // Check if the table range overlaps any previous table range. This is a
-        // major error in Excel. Note, the ranges are stored in a separate Vec
-        // to the cells to cut down on storage size. The overlap checks are done
-        // before any cells are written or stored so that a rejected table
-        // doesn't change the worksheet.
-        for row in first_row..=last_row {
-            for col in first_col..=last_col {
-                if let Some(index) = self.table_cells.get(&(row, col)) {
-                    let previous_cell_range = &self.table_ranges[*index];
-                    return Err(XlsxError::TableRangeOverlaps(
-                        cell_range.to_error_string(),
-                        previous_cell_range.to_error_string(),
-                    ));
-                }
-            }
+        // major error in Excel. If it overlaps more than one table then report
+        // the table with the first overlapping cell, in row then column order.
+        // The overlap checks are done before any cells are written or stored so
+        // that a rejected table doesn't change the worksheet.
+        if let Some(previous_cell_range) = self
+            .table_ranges
+            .iter()
+            .filter(|previous_cell_range| previous_cell_range.overlaps(&cell_range))
+            .min_by_key(|previous_cell_range| {
+                (
+                    previous_cell_range.first_row.max(first_row),
+                    previous_cell_range.first_col.max(first_col),
+                )
+            })
+        {
+            return Err(XlsxError::TableRangeOverlaps(
+                cell_range.to_error_string(),
+                previous_cell_range.to_error_string(),
+            ));
         }
 
         // Check that the table doesn't overlap a pivot table.
@@ -9419,14 +9422,6 @@ impl Worksheet {
 
             // Stop writing ahead in constant memory mode.
             self.set_writing_ahead(false);
-        }
-
-        // Store the table cells for overlap testing.
-        let new_index = self.table_ranges.len();
-        for row in first_row..=last_row {
-            for col in first_col..=last_col {
-                self.table_cells.insert((row, col), new_index);
-            }
         }
 
         // Store the cells with the autofilter dropdown for the autofit calc.
@@ -9594,10 +9589,14 @@ impl Worksheet {
         // cells from the anchor down to the first body row are checked.
         let pivot_cell = utility::row_col_to_cell(row, col);
         for pivot_row in row..=pivot_table.body_row() {
-            if let Some(index) = self.table_cells.get(&(pivot_row, col)) {
+            if let Some(table_range) = self
+                .table_ranges
+                .iter()
+                .find(|table_range| table_range.contains(pivot_row, col))
+            {
                 return Err(XlsxError::PivotTableError(format!(
                     "Pivot table at '{pivot_cell}' overlaps worksheet table range {}",
-                    self.table_ranges[*index].to_error_string()
+                    table_range.to_error_string()
                 )));
             }
 
@@ -22428,6 +22427,20 @@ impl CellRange {
 
     pub(crate) fn to_range_string(&self) -> String {
         utility::cell_range(self.first_row, self.first_col, self.last_row, self.last_col)
+    }
+
+    // Check if a cell is in the range.
+    pub(crate) fn contains(&self, row: RowNum, col: ColNum) -> bool {
+        (self.first_row..=self.last_row).contains(&row)
+            && (self.first_col..=self.last_col).contains(&col)
+    }
+
+    // Check if the range overlaps another range.
+    pub(crate) fn overlaps(&self, other: &CellRange) -> bool {
+        self.first_row <= other.last_row
+            && other.first_row <= self.last_row
+            && self.first_col <= other.last_col
+            && other.first_col <= self.last_col
     }
 
     pub(crate) fn to_error_string(&self) -> String {
