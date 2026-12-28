@@ -1171,6 +1171,36 @@ mod worksheet_tests {
     }
 
     #[test]
+    fn test_formula_results_nan_and_inf() {
+        let mut writer = Cursor::new(Vec::with_capacity(2048));
+
+        Worksheet::write_formula_cell(&mut writer, 1, "A", "B1", 0, "NaN");
+        Worksheet::write_formula_cell(&mut writer, 2, "A", "B2", 0, "inf");
+        Worksheet::write_formula_cell(&mut writer, 3, "A", "B3", 0, "-inf");
+        Worksheet::write_formula_cell(&mut writer, 4, "A", "B4", 0, "infinity");
+        Worksheet::write_formula_cell(&mut writer, 5, "A", "B5", 0, "1.5");
+        Worksheet::write_array_formula_cell(&mut writer, 6, "A", "B6", 0, "NaN", false, "A6");
+
+        let got = xmlwriter::cursor_to_str(&writer);
+        let got = xml_to_vec(got);
+
+        // Check for NaN and inf results written as strings, and finite numbers
+        // written without a type.
+        let expected = xml_to_vec(
+            r#"
+            <c r="A1" t="str"><f>B1</f><v>NaN</v></c>
+            <c r="A2" t="str"><f>B2</f><v>inf</v></c>
+            <c r="A3" t="str"><f>B3</f><v>-inf</v></c>
+            <c r="A4" t="str"><f>B4</f><v>infinity</v></c>
+            <c r="A5"><f>B5</f><v>1.5</v></c>
+            <c r="A6" t="str"><f t="array" ref="A6">B6</f><v>NaN</v></c>
+            "#,
+        );
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
     fn test_formulas_with_escapes() {
         let mut writer = Cursor::new(Vec::with_capacity(2048));
 

@@ -55,6 +55,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #261]: https://github.com/jmcnamara/rust_xlsxwriter/issues/261
 
+- Fixed issue in [`Formula::set_result()`] where a `NaN` or `inf` result was
+  written as an invalid number. See [Issue #255].
+
+  [Issue #255]: https://github.com/jmcnamara/rust_xlsxwriter/issues/255
+
 
 ## [0.107.0] - 2026-12-21
 

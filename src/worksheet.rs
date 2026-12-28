@@ -21041,6 +21041,28 @@ impl Worksheet {
         }
     }
 
+    // Get the cell type attribute for a formula result, based on the result
+    // string. Only finite numbers are treated as numeric results since Rust
+    // also parses strings like "NaN" and "inf" as f64 values.
+    fn formula_result_type(result: &str) -> &'static str {
+        if result.parse::<f64>().is_ok_and(f64::is_finite) {
+            // Handle/ignore for numeric results.
+            return "";
+        }
+
+        match result {
+            // Handle error results.
+            "#DIV/0!" | "#N/A" | "#NAME?" | "#NULL!" | "#NUM!" | "#REF!" | "#VALUE!"
+            | "#GETTING_DATA" => r#" t="e""#,
+
+            // Handle boolean results.
+            "TRUE" | "FALSE" => r#" t="b""#,
+
+            // Handle string results.
+            _ => r#" t="str""#,
+        }
+    }
+
     // Write the <c> element for a formula.
     fn write_formula_cell<W: Write>(
         writer: &mut W,
@@ -21057,22 +21079,7 @@ impl Worksheet {
         };
 
         // Get the result type attribute.
-        let result_type = if result.parse::<f64>().is_err() {
-            match result {
-                // Handle error results.
-                "#DIV/0!" | "#N/A" | "#NAME?" | "#NULL!" | "#NUM!" | "#REF!" | "#VALUE!"
-                | "#GETTING_DATA" => r#" t="e""#,
-
-                // Handle boolean results.
-                "TRUE" | "FALSE" => r#" t="b""#,
-
-                // Handle string results.
-                _ => r#" t="str""#,
-            }
-        } else {
-            // Handle/ignore for numeric results.
-            ""
-        };
+        let result_type = Self::formula_result_type(result);
 
         let formula = crate::xmlwriter::escape_xml_escapes(formula);
         let formula = crate::xmlwriter::escape_xml_data(&formula);
@@ -21114,22 +21121,7 @@ impl Worksheet {
         let cm = if is_dynamic { r#" cm="1""# } else { "" };
 
         // Get the result type attribute.
-        let result_type = if result.parse::<f64>().is_err() {
-            match result {
-                // Handle error results.
-                "#DIV/0!" | "#N/A" | "#NAME?" | "#NULL!" | "#NUM!" | "#REF!" | "#VALUE!"
-                | "#GETTING_DATA" => r#" t="e""#,
-
-                // Handle boolean results.
-                "TRUE" | "FALSE" => r#" t="b""#,
-
-                // Handle string results.
-                _ => r#" t="str""#,
-            }
-        } else {
-            // Handle/ignore for numeric results.
-            ""
-        };
+        let result_type = Self::formula_result_type(result);
 
         let formula = crate::xmlwriter::escape_xml_escapes(formula);
         let formula = crate::xmlwriter::escape_xml_data(&formula);
