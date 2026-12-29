@@ -191,7 +191,7 @@ fn compare_xlsx_files(
     let digits = static_regex!(r"000000000000\d+");
     let page_margins = static_regex!(r"<c:pageMargins[^>]*>");
     let utc_date = static_regex!(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z");
-    let calc_para = static_regex!(r"<calcPr[^>]*>");
+    let calc_id = static_regex!(r#"<calcPr calcId="\d+""#);
     let workbook_view = static_regex!(
         r#"<workbookView xWindow="\d+" yWindow="\d+" windowWidth="\d+" windowHeight="\d+""#
     );
@@ -368,7 +368,8 @@ fn compare_xlsx_files(
         }
 
         // Remove workbookView dimensions which are almost always different and
-        // calcPr which can have different Excel version ids.
+        // the calcPr Excel version id. Also remove the fullCalcOnLoad
+        // attribute which rust_xlsxwriter adds but which Excel doesn't write.
         if filename == "xl/workbook.xml" {
             exp_xml_string = workbook_view
                 .replace(&exp_xml_string, "<workbookView")
@@ -377,8 +378,11 @@ fn compare_xlsx_files(
                 .replace(&got_xml_string, "<workbookView")
                 .to_string();
 
-            exp_xml_string = calc_para.replace(&exp_xml_string, "<calcPr/>").to_string();
-            got_xml_string = calc_para.replace(&got_xml_string, "<calcPr/>").to_string();
+            exp_xml_string = calc_id.replace(&exp_xml_string, "<calcPr").to_string();
+            got_xml_string = calc_id.replace(&got_xml_string, "<calcPr").to_string();
+
+            exp_xml_string = exp_xml_string.replace(r#" fullCalcOnLoad="1""#, "");
+            got_xml_string = got_xml_string.replace(r#" fullCalcOnLoad="1""#, "");
         }
 
         // The pageMargins element in chart files often contain values like

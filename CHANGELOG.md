@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Feature Request #256]: https://github.com/jmcnamara/rust_xlsxwriter/issues/256
 
+- Added [`Workbook::set_calculation_iterations()`] to enable iterative
+  calculation for formulas with circular references.
+  See [Feature Request #206].
+
+  [Feature Request #206]: https://github.com/jmcnamara/rust_xlsxwriter/issues/206
+
 ### Changed
 
 - Changed [`Worksheet::write_number()`] and [`Worksheet::write()`] to write NaN

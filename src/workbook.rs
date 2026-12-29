@@ -364,6 +364,7 @@ pub struct Workbook {
     user_defined_names: Vec<DefinedName>,
     read_only_mode: u8,
     calculation_mode: CalculationMode,
+    calculation_iterations: Option<(u16, f64)>,
     num_worksheets: u16,
     num_chartsheets: u16,
     use_large_file: bool,
@@ -450,6 +451,7 @@ impl Workbook {
             num_formats: vec![],
             read_only_mode: 0,
             calculation_mode: CalculationMode::Automatic,
+            calculation_iterations: None,
             has_hyperlink_style: false,
             worksheets: vec![],
             xf_formats: vec![],
@@ -2919,6 +2921,88 @@ impl Workbook {
         self
     }
 
+    /// Enable iterative calculation for formulas in the workbook.
+    ///
+    /// By default Excel doesn't calculate formulas that contain a circular
+    /// reference, i.e., a formula that refers to its own cell either directly
+    /// or via other cells. Instead it warns the user about the circular
+    /// reference when the file is opened.
+    ///
+    /// The `set_calculation_iterations()` method enables iterative calculation,
+    /// where Excel recalculates the formulas repeatedly until the results
+    /// change by less than `max_change` or until it has done `max_iterations`
+    /// calculations. This is sometimes used in financial models that have
+    /// intentional circular references.
+    ///
+    /// The Excel default values are 100 iterations and a maximum change of
+    /// 0.001.
+    ///
+    /// Iterative calculation can be used with any of the [`CalculationMode`]
+    /// modes set with [`Workbook::set_calculation_mode()`].
+    ///
+    /// # Parameters
+    ///
+    /// - `max_iterations`: The maximum number of iterations in the Excel range
+    ///   1 <= `max_iterations` <= 32767.
+    /// - `max_change`: The maximum change between iterations. It must be
+    ///   greater than or equal to 0.
+    ///
+    /// # Examples
+    ///
+    /// The following example demonstrates enabling iterative calculation in a
+    /// workbook, so that Excel can calculate formulas with a circular
+    /// reference.
+    ///
+    /// ```
+    /// # // This code is available in examples/doc_workbook_set_calculation_iterations.rs
+    /// #
+    /// # use rust_xlsxwriter::{Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    ///     let mut workbook = Workbook::new();
+    ///
+    ///     let worksheet = workbook.add_worksheet();
+    ///
+    ///     // Write two formulas that refer to each other, a circular reference.
+    ///     worksheet.write_formula(0, 0, "=100+A2")?;
+    ///     worksheet.write_formula(1, 0, "=A1*0.1")?;
+    ///
+    ///     // Allow Excel to calculate the circular reference, with the default
+    ///     // limits.
+    ///     workbook.set_calculation_iterations(100, 0.001);
+    ///
+    ///     workbook.save("workbook.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Output file:
+    ///
+    /// <img
+    /// src="https://rustxlsxwriter.github.io/images/workbook_set_calculation_iterations.png">
+    ///
+    pub fn set_calculation_iterations(
+        &mut self,
+        max_iterations: u16,
+        max_change: f64,
+    ) -> &mut Workbook {
+        if !(1..=32767).contains(&max_iterations) {
+            warn_or_log!(
+                "Calculation iterations {max_iterations} outside Excel range: 1 <= iterations <= 32767."
+            );
+            return self;
+        }
+
+        if !(max_change >= 0.0 && max_change.is_finite()) {
+            warn_or_log!("Calculation maximum change {max_change} must be >= 0.");
+            return self;
+        }
+
+        self.calculation_iterations = Some((max_iterations, max_change));
+        self
+    }
+
     /// Set the ratio between the worksheet tabs and the horizontal scroll bar.
     ///
     /// The `set_tab_ratio()` method can be used to set the width of the
@@ -4383,20 +4467,38 @@ impl Workbook {
 
     // Write the <calcPr> element.
     fn write_calc_pr(&mut self) {
-        let mut attributes = vec![("calcId", "124519")];
+        let mut attributes = vec![("calcId", "124519".to_string())];
 
         match self.calculation_mode {
             CalculationMode::Automatic => {
-                attributes.push(("fullCalcOnLoad", "1"));
+                attributes.push(("fullCalcOnLoad", "1".to_string()));
             }
             CalculationMode::Manual => {
-                attributes.push(("calcMode", "manual"));
-                attributes.push(("calcOnSave", "0"));
+                attributes.push(("calcMode", "manual".to_string()));
             }
             CalculationMode::Partial => {
-                attributes.push(("calcMode", "autoNoTable"));
-                attributes.push(("fullCalcOnLoad", "1"));
+                attributes.push(("calcMode", "autoNoTable".to_string()));
+                attributes.push(("fullCalcOnLoad", "1".to_string()));
             }
+        }
+
+        // Excel only writes the iteration limits if they aren't the defaults.
+        if let Some((max_iterations, max_change)) = self.calculation_iterations {
+            attributes.push(("iterate", "1".to_string()));
+
+            if max_iterations != 100 {
+                attributes.push(("iterateCount", max_iterations.to_string()));
+            }
+
+            let max_change = utility::format_number(max_change);
+            if max_change != "1E-3" {
+                attributes.push(("iterateDelta", max_change));
+            }
+        }
+
+        // The calcOnSave attribute comes after the iterate attributes.
+        if matches!(self.calculation_mode, CalculationMode::Manual) {
+            attributes.push(("calcOnSave", "0".to_string()));
         }
 
         xml_empty_tag(&mut self.writer, "calcPr", &attributes);

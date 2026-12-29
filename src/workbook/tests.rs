@@ -1237,6 +1237,79 @@ mod workbook_tests {
     }
 
     #[test]
+    fn test_write_calc_pr_iterations_default() {
+        let mut workbook = Workbook::default();
+        workbook.set_calculation_iterations(100, 0.001);
+
+        workbook.write_calc_pr();
+
+        let got = xmlwriter::cursor_to_str(&workbook.writer);
+        let expected = r#"<calcPr calcId="124519" fullCalcOnLoad="1" iterate="1"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_write_calc_pr_iterations_non_default() {
+        let mut workbook = Workbook::default();
+        workbook.set_calculation_iterations(50, 0.01);
+
+        workbook.write_calc_pr();
+
+        let got = xmlwriter::cursor_to_str(&workbook.writer);
+        let expected = r#"<calcPr calcId="124519" fullCalcOnLoad="1" iterate="1" iterateCount="50" iterateDelta="0.01"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_write_calc_pr_iterations_manual() {
+        let mut workbook = Workbook::default();
+        workbook.set_calculation_mode(CalculationMode::Manual);
+        workbook.set_calculation_iterations(100, 0.001);
+
+        workbook.write_calc_pr();
+
+        let got = xmlwriter::cursor_to_str(&workbook.writer);
+        let expected = r#"<calcPr calcId="124519" calcMode="manual" iterate="1" calcOnSave="0"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_write_calc_pr_iterations_small_change() {
+        let mut workbook = Workbook::default();
+        workbook.set_calculation_mode(CalculationMode::Manual);
+        workbook.set_calculation_iterations(100, 0.0001);
+
+        workbook.write_calc_pr();
+
+        let got = xmlwriter::cursor_to_str(&workbook.writer);
+        let expected = r#"<calcPr calcId="124519" calcMode="manual" iterate="1" iterateDelta="1E-4" calcOnSave="0"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_write_calc_pr_iterations_invalid() {
+        let mut workbook = Workbook::default();
+
+        // Check for invalid values that are ignored.
+        workbook.set_calculation_iterations(0, 0.001);
+        workbook.set_calculation_iterations(32768, 0.001);
+        workbook.set_calculation_iterations(100, -0.001);
+        workbook.set_calculation_iterations(100, f64::NAN);
+        workbook.set_calculation_iterations(100, f64::INFINITY);
+
+        workbook.write_calc_pr();
+
+        let got = xmlwriter::cursor_to_str(&workbook.writer);
+        let expected = r#"<calcPr calcId="124519" fullCalcOnLoad="1"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
     fn test_write_workbook_view_tab_ratio() {
         let mut workbook = Workbook::default();
         workbook.set_tab_ratio(50);
