@@ -81,6 +81,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #255]: https://github.com/jmcnamara/rust_xlsxwriter/issues/255
 
+- Fixed issue in [`Image::set_url()`] and [`Shape::set_url()`] where links
+  with a `#anchor` weren't stored correctly. See [XlsxWriter Issue #1253].
+
+  [XlsxWriter Issue #1253]: https://github.com/jmcnamara/XlsxWriter/issues/1253
+
 
 ## [0.107.0] - 2026-12-21
 
