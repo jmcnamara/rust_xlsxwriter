@@ -652,6 +652,7 @@ mod embed_image17;
 mod embed_image18;
 mod embed_image19;
 mod embed_image20;
+mod errors01;
 mod escapes01;
 mod escapes02;
 mod escapes03;

@@ -10,8 +10,8 @@ mod worksheet_tests {
     use crate::test_functions::xml_to_vec;
     use crate::worksheet::*;
     use crate::{
-        DataValidation, FilterCondition, FilterCriteria, Format, Image, Sparkline, Table,
-        TableColumn, Url, XlsxError,
+        CellError, DataValidation, FilterCondition, FilterCriteria, Format, Image, Sparkline,
+        Table, TableColumn, Url, XlsxError,
     };
     use pretty_assertions::assert_eq;
     use std::collections::HashMap;
@@ -1201,6 +1201,27 @@ mod worksheet_tests {
     }
 
     #[test]
+    fn test_write_error_cells() {
+        let mut writer = Cursor::new(Vec::with_capacity(2048));
+
+        Worksheet::write_error_cell(&mut writer, 1, "A", CellError::NA, 0);
+        Worksheet::write_error_cell(&mut writer, 2, "A", CellError::GettingData, 1);
+
+        let got = xmlwriter::cursor_to_str(&writer);
+        let got = xml_to_vec(got);
+
+        // Check for error cells with and without a format.
+        let expected = xml_to_vec(
+            r#"
+            <c r="A1" t="e"><v>#N/A</v></c>
+            <c r="A2" s="1" t="e"><v>#GETTING_DATA</v></c>
+            "#,
+        );
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
     fn test_formulas_with_escapes() {
         let mut writer = Cursor::new(Vec::with_capacity(2048));
 
@@ -1458,6 +1479,23 @@ mod worksheet_tests {
         expected.push((16_000, 61));
 
         assert_eq!(autofit_widths(&worksheet), expected);
+    }
+
+    #[test]
+    fn test_autofit_errors() {
+        let mut worksheet = Worksheet::new();
+
+        worksheet.write_error(0, 0, CellError::NA).unwrap();
+        worksheet.write_error(0, 1, CellError::GettingData).unwrap();
+        worksheet.write_string(0, 2, "#N/A").unwrap();
+        worksheet.write_string(0, 3, "#GETTING_DATA").unwrap();
+
+        worksheet.autofit();
+
+        // Check for error widths that are the same as the error strings.
+        let widths = autofit_widths(&worksheet);
+        assert_eq!(widths[0].1, widths[2].1);
+        assert_eq!(widths[1].1, widths[3].1);
     }
 
     #[test]

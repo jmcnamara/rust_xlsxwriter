@@ -4976,6 +4976,117 @@ impl Worksheet {
         self.store_boolean(row, col, boolean, Some(format))
     }
 
+    /// Write an unformatted error value to a cell.
+    ///
+    /// Write an Excel error value, such as `#N/A` or `#DIV/0!`, to a worksheet
+    /// cell. See [`CellError`] for the supported error values.
+    ///
+    /// # Parameters
+    ///
+    /// - `row`: The zero indexed row number.
+    /// - `col`: The zero indexed column number.
+    /// - `error`: The [`CellError`] value to write to the cell.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::RowColumnLimitError`] - Row or column exceeds Excel's
+    ///   worksheet limits.
+    ///
+    /// # Examples
+    ///
+    /// The following example demonstrates writing error values to a worksheet.
+    ///
+    /// ```
+    /// # // This code is available in examples/doc_worksheet_write_error.rs
+    /// #
+    /// # use rust_xlsxwriter::{CellError, Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    /// #     let mut workbook = Workbook::new();
+    /// #
+    /// #     // Add a worksheet to the workbook.
+    ///     let worksheet = workbook.add_worksheet();
+    ///
+    ///     worksheet.write_error(0, 0, CellError::NA)?;
+    ///     worksheet.write_error(1, 0, CellError::Div0)?;
+    /// #
+    /// #     workbook.save("worksheet.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    /// Output file:
+    ///
+    /// <img src="https://rustxlsxwriter.github.io/images/worksheet_write_error.png">
+    ///
+    pub fn write_error(
+        &mut self,
+        row: RowNum,
+        col: ColNum,
+        error: CellError,
+    ) -> Result<&mut Worksheet, XlsxError> {
+        // Store the cell data.
+        self.store_error(row, col, error, None)
+    }
+
+    /// Write a formatted error value to a worksheet cell.
+    ///
+    /// Write an Excel error value, such as `#N/A` or `#DIV/0!`, with
+    /// formatting to a worksheet cell. The format is set via a [`Format`]
+    /// struct which can control the visual format of the cell, such as bold
+    /// and italic text.
+    ///
+    /// # Parameters
+    ///
+    /// - `row`: The zero indexed row number.
+    /// - `col`: The zero indexed column number.
+    /// - `error`: The [`CellError`] value to write to the cell.
+    /// - `format`: The [`Format`] property for the cell.
+    ///
+    /// # Errors
+    ///
+    /// - [`XlsxError::RowColumnLimitError`] - Row or column exceeds Excel's
+    ///   worksheet limits.
+    ///
+    /// # Examples
+    ///
+    /// The following example demonstrates writing formatted error values to a
+    /// worksheet.
+    ///
+    /// ```
+    /// # // This code is available in examples/doc_worksheet_write_error_with_format.rs
+    /// #
+    /// # use rust_xlsxwriter::{CellError, Format, Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    /// #     let mut workbook = Workbook::new();
+    /// #
+    /// #     let bold = Format::new().set_bold();
+    /// #
+    /// #     // Add a worksheet to the workbook.
+    /// #     let worksheet = workbook.add_worksheet();
+    /// #
+    ///     worksheet.write_error_with_format(0, 0, CellError::NA, &bold)?;
+    ///     worksheet.write_error_with_format(1, 0, CellError::Div0, &bold)?;
+    /// #
+    /// #     workbook.save("worksheet.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    pub fn write_error_with_format(
+        &mut self,
+        row: RowNum,
+        col: ColNum,
+        error: CellError,
+        format: &Format,
+    ) -> Result<&mut Worksheet, XlsxError> {
+        // Store the cell data.
+        self.store_error(row, col, error, Some(format))
+    }
+
     /// Merge a range of cells.
     ///
     /// The `merge_range()` method allows cells to be merged together so that
@@ -16535,6 +16646,33 @@ impl Worksheet {
         Ok(self)
     }
 
+    // Store an error cell in the worksheet data table structure.
+    fn store_error(
+        &mut self,
+        row: RowNum,
+        col: ColNum,
+        error: CellError,
+        format: Option<&Format>,
+    ) -> Result<&mut Worksheet, XlsxError> {
+        // Check row and col are in the allowed range.
+        if !self.check_dimensions(row, col) {
+            return Err(XlsxError::RowColumnLimitError);
+        }
+
+        // Get the index of the format object, if any.
+        let xf_index = match format {
+            Some(format) => self.format_xf_index(format),
+            None => self.row_col_format(row, col),
+        };
+
+        // Create the appropriate cell type to hold the data.
+        let cell = CellType::Error { error, xf_index };
+
+        self.insert_cell(row, col, cell)?;
+
+        Ok(self)
+    }
+
     // Store a url and associated properties. Urls in Excel are stored in a
     // number of places: they are written as a string similar to
     // write_string_with_format(), they are written in the <hyperlinks> element
@@ -16622,7 +16760,7 @@ impl Worksheet {
         };
 
         // Create the appropriate cell type to hold the data.
-        let cell = CellType::Error {
+        let cell = CellType::EmbeddedImage {
             xf_index,
             value: image_id,
         };
@@ -16779,7 +16917,8 @@ impl Worksheet {
                         | CellType::DateTime { xf_index, .. }
                         | CellType::RichString { xf_index, .. }
                         | CellType::InlineString { xf_index, .. }
-                        | CellType::ArrayFormula { xf_index, .. } => {
+                        | CellType::ArrayFormula { xf_index, .. }
+                        | CellType::EmbeddedImage { xf_index, .. } => {
                             *xf_index = format_id;
                         }
                     },
@@ -16830,7 +16969,8 @@ impl Worksheet {
             | CellType::DateTime { xf_index, .. }
             | CellType::RichString { xf_index, .. }
             | CellType::InlineString { xf_index, .. }
-            | CellType::ArrayFormula { xf_index, .. } => {
+            | CellType::ArrayFormula { xf_index, .. }
+            | CellType::EmbeddedImage { xf_index, .. } => {
                 *xf_index = format_id;
             }
         }
@@ -18358,6 +18498,8 @@ impl Worksheet {
                     if *boolean { "TRUE" } else { "FALSE" }.to_string()
                 }
 
+                Some(CellType::Error { error, .. }) => error.to_string(),
+
                 Some(CellType::Formula { result, .. } | CellType::ArrayFormula { result, .. }) => {
                     // A formula without a user defined result is stored with
                     // the worksheet default result, which is "0" by default.
@@ -18520,8 +18662,11 @@ impl Worksheet {
                         }
                     }
 
+                    // For error types we use the width of the error string.
+                    CellType::Error { error, .. } => utility::pixel_width(&error.to_string()),
+
                     // Ignore the following types which don't add to the width.
-                    CellType::Blank { .. } | CellType::Error { .. } => 0,
+                    CellType::Blank { .. } | CellType::EmbeddedImage { .. } => 0,
                 };
 
                 // If the cell is in an autofilter header we add an
@@ -20247,10 +20392,21 @@ impl Worksheet {
                         );
                     }
 
-                    CellType::Error { value, xf_index } => {
+                    CellType::Error { error, xf_index } => {
+                        let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
+                        Self::write_error_cell(
+                            &mut self.writer,
+                            row_num + 1,
+                            col_name,
+                            *error,
+                            xf_index,
+                        );
+                    }
+
+                    CellType::EmbeddedImage { value, xf_index } => {
                         let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                         let image_id = self.embedded_image_id(*value);
-                        Self::write_error_cell(
+                        Self::write_embedded_image_cell(
                             &mut self.writer,
                             row_num + 1,
                             col_name,
@@ -20504,10 +20660,21 @@ impl Worksheet {
                     );
                 }
 
-                CellType::Error { value, xf_index } => {
+                CellType::Error { error, xf_index } => {
+                    let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
+                    Self::write_error_cell(
+                        &mut self.single_row_buffer,
+                        current_row + 1,
+                        col_name,
+                        *error,
+                        xf_index,
+                    );
+                }
+
+                CellType::EmbeddedImage { value, xf_index } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     let image_id = self.embedded_image_id(*value);
-                    Self::write_error_cell(
+                    Self::write_embedded_image_cell(
                         &mut self.single_row_buffer,
                         current_row + 1,
                         col_name,
@@ -21176,9 +21343,29 @@ impl Worksheet {
         }
     }
 
-    // Write the <c> element for an error cell. We currently only support the
-    // #VALUE! error type which is used for embedded images.
+    // Write the <c> element for an error cell.
     fn write_error_cell<W: Write>(
+        writer: &mut W,
+        row: RowNum,
+        col_name: &str,
+        error: CellError,
+        xf_index: u32,
+    ) {
+        if xf_index > 0 {
+            write!(
+                writer,
+                r#"<c r="{col_name}{row}" s="{xf_index}" t="e"><v>{error}</v></c>"#
+            )
+            .expect(XML_WRITE_ERROR);
+        } else {
+            write!(writer, r#"<c r="{col_name}{row}" t="e"><v>{error}</v></c>"#)
+                .expect(XML_WRITE_ERROR);
+        }
+    }
+
+    // Write the <c> element for an embedded image. Embedded images are stored
+    // as a #VALUE! error with a reference to the image value metadata.
+    fn write_embedded_image_cell<W: Write>(
         writer: &mut W,
         row: RowNum,
         col_name: &str,
@@ -22018,6 +22205,27 @@ impl IntoExcelData for bool {
     }
 }
 
+impl IntoExcelData for CellError {
+    fn write(
+        self,
+        worksheet: &mut Worksheet,
+        row: RowNum,
+        col: ColNum,
+    ) -> Result<&mut Worksheet, XlsxError> {
+        worksheet.store_error(row, col, self, None)
+    }
+
+    fn write_with_format<'a>(
+        self,
+        worksheet: &'a mut Worksheet,
+        row: RowNum,
+        col: ColNum,
+        format: &Format,
+    ) -> Result<&'a mut Worksheet, XlsxError> {
+        worksheet.store_error(row, col, self, Some(format))
+    }
+}
+
 impl IntoExcelData for &ExcelDateTime {
     fn write(
         self,
@@ -22508,9 +22716,13 @@ enum CellType {
         boolean: bool,
         xf_index: u32,
     },
-    Error {
+    EmbeddedImage {
         xf_index: u32,
         value: u32,
+    },
+    Error {
+        error: CellError,
+        xf_index: u32,
     },
     Formula {
         formula: Box<str>,
@@ -22813,6 +23025,80 @@ impl fmt::Display for IgnoreError {
             Self::UnlockedCellsWithFormula => write!(f, "unlockedFormula"),
             Self::InconsistentColumnFormula => write!(f, "calculatedColumn"),
             Self::FormulaRefersToEmptyCells => write!(f, "emptyCellReference"),
+        }
+    }
+}
+
+/// The `CellError` enum defines the Excel error values that can be written to
+/// a cell.
+///
+/// Excel displays an error value such as `#DIV/0!` or `#N/A` in a cell when a
+/// formula can't be calculated. These values can also be written directly to
+/// a cell with [`Worksheet::write_error()`](crate::Worksheet::write_error).
+///
+/// # Examples
+///
+/// The following example demonstrates writing Excel error values to a
+/// worksheet.
+///
+/// ```
+/// # // This code is available in examples/doc_worksheet_write_error.rs
+/// #
+/// # use rust_xlsxwriter::{CellError, Workbook, XlsxError};
+/// #
+/// # fn main() -> Result<(), XlsxError> {
+/// #     let mut workbook = Workbook::new();
+/// #
+/// #     // Add a worksheet to the workbook.
+///     let worksheet = workbook.add_worksheet();
+///
+///     worksheet.write_error(0, 0, CellError::NA)?;
+///     worksheet.write_error(1, 0, CellError::Div0)?;
+/// #
+/// #     workbook.save("worksheet.xlsx")?;
+/// #
+/// #     Ok(())
+/// # }
+/// ```
+///
+#[derive(Clone, Copy)]
+pub enum CellError {
+    /// The Excel `#DIV/0!` error.
+    Div0,
+
+    /// The Excel `#N/A` error.
+    NA,
+
+    /// The Excel `#NAME?` error.
+    Name,
+
+    /// The Excel `#NULL!` error.
+    Null,
+
+    /// The Excel `#NUM!` error.
+    Num,
+
+    /// The Excel `#REF!` error.
+    Ref,
+
+    /// The Excel `#VALUE!` error.
+    Value,
+
+    /// The Excel `#GETTING_DATA` error.
+    GettingData,
+}
+
+impl fmt::Display for CellError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NA => write!(f, "#N/A"),
+            Self::Num => write!(f, "#NUM!"),
+            Self::Ref => write!(f, "#REF!"),
+            Self::Div0 => write!(f, "#DIV/0!"),
+            Self::Name => write!(f, "#NAME?"),
+            Self::Null => write!(f, "#NULL!"),
+            Self::Value => write!(f, "#VALUE!"),
+            Self::GettingData => write!(f, "#GETTING_DATA"),
         }
     }
 }

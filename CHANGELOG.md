@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Feature Request #257]: https://github.com/jmcnamara/rust_xlsxwriter/issues/257
 
+- Added [`Worksheet::write_error()`] and [`Worksheet::write_error_with_format()`]
+  to write Excel error values such as `#N/A` to a cell. See [`CellError`] and
+  [Feature Request #203].
+
+  [Feature Request #203]: https://github.com/jmcnamara/rust_xlsxwriter/issues/203
+
 ### Fixed
 
 - Fixed [`Worksheet::embed_image()`] where Excel reported an error when some,
