@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod worksheet_tests {
 
+    use crate::formula::FormulaResultType;
     use crate::test_functions::xml_to_vec;
     use crate::worksheet::*;
     use crate::{
@@ -1174,12 +1175,67 @@ mod worksheet_tests {
     fn test_formula_results_nan_and_inf() {
         let mut writer = Cursor::new(Vec::with_capacity(2048));
 
-        Worksheet::write_formula_cell(&mut writer, 1, "A", "B1", 0, "NaN");
-        Worksheet::write_formula_cell(&mut writer, 2, "A", "B2", 0, "inf");
-        Worksheet::write_formula_cell(&mut writer, 3, "A", "B3", 0, "-inf");
-        Worksheet::write_formula_cell(&mut writer, 4, "A", "B4", 0, "infinity");
-        Worksheet::write_formula_cell(&mut writer, 5, "A", "B5", 0, "1.5");
-        Worksheet::write_array_formula_cell(&mut writer, 6, "A", "B6", 0, "NaN", false, "A6");
+        Worksheet::write_formula_cell(
+            &mut writer,
+            1,
+            "A",
+            "B1",
+            0,
+            "NaN",
+            FormulaResultType::Inferred,
+        );
+
+        Worksheet::write_formula_cell(
+            &mut writer,
+            2,
+            "A",
+            "B2",
+            0,
+            "inf",
+            FormulaResultType::Inferred,
+        );
+
+        Worksheet::write_formula_cell(
+            &mut writer,
+            3,
+            "A",
+            "B3",
+            0,
+            "-inf",
+            FormulaResultType::Inferred,
+        );
+
+        Worksheet::write_formula_cell(
+            &mut writer,
+            4,
+            "A",
+            "B4",
+            0,
+            "infinity",
+            FormulaResultType::Inferred,
+        );
+
+        Worksheet::write_formula_cell(
+            &mut writer,
+            5,
+            "A",
+            "B5",
+            0,
+            "1.5",
+            FormulaResultType::Inferred,
+        );
+
+        Worksheet::write_array_formula_cell(
+            &mut writer,
+            6,
+            "A",
+            "B6",
+            0,
+            "NaN",
+            FormulaResultType::Inferred,
+            false,
+            "A6",
+        );
 
         let got = xmlwriter::cursor_to_str(&writer);
         let got = xml_to_vec(got);
@@ -1225,7 +1281,15 @@ mod worksheet_tests {
     fn test_formulas_with_escapes() {
         let mut writer = Cursor::new(Vec::with_capacity(2048));
 
-        Worksheet::write_formula_cell(&mut writer, 1, "A", r#""a_x0041_b""#, 0, "a_x0041_b");
+        Worksheet::write_formula_cell(
+            &mut writer,
+            1,
+            "A",
+            r#""a_x0041_b""#,
+            0,
+            "a_x0041_b",
+            FormulaResultType::Inferred,
+        );
         Worksheet::write_array_formula_cell(
             &mut writer,
             2,
@@ -1233,6 +1297,7 @@ mod worksheet_tests {
             r#""a_x0041_b""#,
             0,
             "a_x0041_b",
+            FormulaResultType::Inferred,
             false,
             "A2",
         );

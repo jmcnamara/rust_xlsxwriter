@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Feature Request #203]: https://github.com/jmcnamara/rust_xlsxwriter/issues/203
 
+- Added [`Formula::set_result_typed()`] and
+  [`Worksheet::set_formula_result_typed()`] to set a formula result with its
+  type, for example to store a text result like "007" that would otherwise be
+  stored as a number. See [`FormulaResult`] and [Feature Request #256].
+
+  [Feature Request #256]: https://github.com/jmcnamara/rust_xlsxwriter/issues/256
+
 ### Changed
 
 - Changed [`Worksheet::write_number()`] and [`Worksheet::write()`] to write NaN

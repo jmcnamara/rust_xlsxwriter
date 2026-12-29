@@ -10,6 +10,9 @@ mod tests;
 
 use std::{collections::HashMap, sync::OnceLock};
 
+use crate::utility;
+use crate::CellError;
+
 /// The `Formula` struct is used to define a worksheet formula.
 ///
 /// The `Formula` struct creates a formula type that can be used to write
@@ -141,6 +144,13 @@ use std::{collections::HashMap, sync::OnceLock};
 /// <img
 /// src="https://rustxlsxwriter.github.io/images/worksheet_set_formula_result.png">
 ///
+/// The type of the result is inferred from the result string. If you need
+/// to specify the type, for example to store a text result like "007" that
+/// would otherwise be stored as a number, you can use the
+/// [`Formula::set_result_typed()`] or
+/// [`Worksheet::set_formula_result_typed()`] methods with a [`FormulaResult`]
+/// value.
+///
 /// One common spreadsheet application where the formula recalculation doesn't
 /// work is `LibreOffice` (see the following [issue report]). If you wish to
 /// force recalculation in `LibreOffice` you can use the
@@ -170,6 +180,8 @@ use std::{collections::HashMap, sync::OnceLock};
 /// [`Worksheet::set_formula_result()`]: crate::Worksheet::set_formula_result
 /// [`Worksheet::set_formula_result_default()`]:
 ///     crate::Worksheet::set_formula_result_default
+/// [`Worksheet::set_formula_result_typed()`]:
+///     crate::Worksheet::set_formula_result_typed
 /// [issue report]: https://bugs.documentfoundation.org/show_bug.cgi?id=144819
 ///
 /// # Non US Excel functions and syntax
@@ -798,6 +810,7 @@ pub struct Formula {
     pub(crate) formula_string: String,
     pub(crate) has_dynamic_function: bool,
     pub(crate) result: Box<str>,
+    pub(crate) result_type: FormulaResultType,
     expand_future_functions: bool,
     expand_table_functions: bool,
 }
@@ -843,6 +856,7 @@ impl Formula {
             formula_string,
             has_dynamic_function,
             result: Box::from(""),
+            result_type: FormulaResultType::Inferred,
             expand_future_functions: false,
             expand_table_functions: false,
         }
@@ -853,6 +867,11 @@ impl Formula {
     /// As explained above in the section on [Formula
     /// Results](#formula-results) it is occasionally necessary to specify the
     /// result of a formula. This can be done using the `set_result()` method.
+    ///
+    /// This method is a shorthand for
+    /// [`set_result_typed()`](Formula::set_result_typed) with
+    /// [`FormulaResult::Inferred`], where the result type is inferred from the
+    /// string. Use `set_result_typed()` if you need to set the type explicitly.
     ///
     /// # Parameters
     ///
@@ -895,8 +914,60 @@ impl Formula {
     /// <img
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_formula_result.png">
     ///
-    pub fn set_result(mut self, result: impl Into<String>) -> Formula {
-        self.result = Box::from(result.into());
+    pub fn set_result(self, result: impl Into<String>) -> Formula {
+        self.set_result_typed(FormulaResult::Inferred(result.into()))
+    }
+
+    /// Specify the result of a formula, with its type.
+    ///
+    /// The [`Formula::set_result()`] method infers the type of the result
+    /// from the result string. For example the string "007" is stored as the
+    /// number 7 and the string "TRUE" is stored as a boolean. The
+    /// `set_result_typed()` method allows you to specify the type of the
+    /// result using a [`FormulaResult`] value, so that a text result like
+    /// "007" can be stored as text.
+    ///
+    /// As explained above in the section on [Formula
+    /// Results](#formula-results) it is only occasionally necessary to specify
+    /// the result of a formula.
+    ///
+    /// # Parameters
+    ///
+    /// `result` - The formula result as a [`FormulaResult`] value.
+    ///
+    /// # Examples
+    ///
+    /// The following example demonstrates manually setting the result of a
+    /// formula, with its type.
+    ///
+    /// ```
+    /// # // This code is available in examples/doc_formula_set_result_typed.rs
+    /// #
+    /// # use rust_xlsxwriter::{Formula, FormulaResult, Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    /// #     // Create a new Excel file object.
+    /// #     let mut workbook = Workbook::new();
+    /// #
+    /// #     // Add a worksheet to the workbook.
+    /// #     let worksheet = workbook.add_worksheet();
+    /// #
+    ///     // Store the result as text instead of the number 7.
+    ///     let formula = Formula::new(r#"=TEXT(7,"000")"#)
+    ///         .set_result_typed(FormulaResult::String("007".to_string()));
+    ///
+    ///     worksheet.write_formula(0, 0, formula)?;
+    /// #
+    /// #     workbook.save("formulas.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    pub fn set_result_typed(mut self, result: FormulaResult) -> Formula {
+        let (result, result_type) = result.into_value_and_type();
+        self.result = result;
+        self.result_type = result_type;
         self
     }
 
@@ -1468,6 +1539,72 @@ impl Formula {
             })
             .get(function)
     }
+}
+
+/// The `FormulaResult` enum defines the type and value of a formula result.
+///
+/// It is used with [`Formula::set_result_typed()`] and
+/// [`Worksheet::set_formula_result_typed()`](crate::Worksheet::set_formula_result_typed)
+/// to specify the result of a formula along with its type. See the [Formula
+/// Results](Formula#formula-results) section of the [`Formula`] docs for
+/// details on when you might need to specify a formula result.
+///
+pub enum FormulaResult {
+    /// A number result.
+    Number(f64),
+
+    /// A string result.
+    String(String),
+
+    /// A boolean result.
+    Boolean(bool),
+
+    /// An error result, such as `#N/A`.
+    Error(CellError),
+
+    /// A result where the type is inferred from the string, in the same way as
+    /// [`Formula::set_result()`]. Numbers, booleans ("TRUE" and "FALSE") and
+    /// errors such as "#N/A" are stored as those types and anything else is
+    /// stored as a string.
+    Inferred(String),
+}
+
+impl FormulaResult {
+    // Get the result string and type to store for the formula.
+    pub(crate) fn into_value_and_type(self) -> (Box<str>, FormulaResultType) {
+        match self {
+            FormulaResult::Inferred(result) => (Box::from(result), FormulaResultType::Inferred),
+            FormulaResult::String(result) => (Box::from(result), FormulaResultType::String),
+            FormulaResult::Number(number) => {
+                if number.is_nan() {
+                    (Box::from("#NUM!"), FormulaResultType::Error)
+                } else if number.is_infinite() {
+                    (Box::from("#DIV/0!"), FormulaResultType::Error)
+                } else {
+                    (
+                        Box::from(utility::format_number(number)),
+                        FormulaResultType::Number,
+                    )
+                }
+            }
+            FormulaResult::Boolean(boolean) => {
+                let result = if boolean { "TRUE" } else { "FALSE" };
+                (Box::from(result), FormulaResultType::Boolean)
+            }
+            FormulaResult::Error(error) => (Box::from(error.to_string()), FormulaResultType::Error),
+        }
+    }
+}
+
+// The type of a stored formula result. Inferred results get their type from the
+// result string when they are written.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum FormulaResultType {
+    Inferred,
+    Number,
+    String,
+    Boolean,
+    Error,
 }
 
 impl From<&str> for Formula {

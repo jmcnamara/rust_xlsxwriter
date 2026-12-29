@@ -272,6 +272,69 @@ mod formula_tests {
 }
 
 #[test]
+fn test_typed_formula_results() {
+    use crate::formula::FormulaResultType;
+    use crate::{CellError, Formula, FormulaResult};
+
+    let results = vec![
+        (
+            FormulaResult::Inferred("007".to_string()),
+            "007",
+            FormulaResultType::Inferred,
+        ),
+        (
+            FormulaResult::String("007".to_string()),
+            "007",
+            FormulaResultType::String,
+        ),
+        (
+            FormulaResult::String("TRUE".to_string()),
+            "TRUE",
+            FormulaResultType::String,
+        ),
+        (FormulaResult::Number(2.0), "2", FormulaResultType::Number),
+        (
+            FormulaResult::Number(1e300),
+            "1.0000000000000001E+300",
+            FormulaResultType::Number,
+        ),
+        (
+            FormulaResult::Number(f64::NAN),
+            "#NUM!",
+            FormulaResultType::Error,
+        ),
+        (
+            FormulaResult::Number(f64::INFINITY),
+            "#DIV/0!",
+            FormulaResultType::Error,
+        ),
+        (
+            FormulaResult::Number(f64::NEG_INFINITY),
+            "#DIV/0!",
+            FormulaResultType::Error,
+        ),
+        (
+            FormulaResult::Boolean(false),
+            "FALSE",
+            FormulaResultType::Boolean,
+        ),
+        (
+            FormulaResult::Error(CellError::NA),
+            "#N/A",
+            FormulaResultType::Error,
+        ),
+    ];
+
+    // Check for the stored result string and type of each typed result.
+    for (result, expected_result, expected_type) in results {
+        let formula = Formula::new("=A1").set_result_typed(result);
+
+        assert_eq!(&*formula.result, expected_result);
+        assert!(formula.result_type == expected_type);
+    }
+}
+
+#[test]
 fn test_trim_range_escapes() {
     use crate::Formula;
 

@@ -1390,7 +1390,7 @@ use crate::packager::StreamingPackager;
 use crate::drawing::{Drawing, DrawingCoordinates, DrawingInfo, DrawingObject, DrawingType};
 use crate::error::XlsxError;
 use crate::format::Format;
-use crate::formula::Formula;
+use crate::formula::{Formula, FormulaResult, FormulaResultType};
 use crate::pivot_table::PivotTableSource;
 use crate::shared_strings_table::SharedStringsTable;
 use crate::styles::Styles;
@@ -10955,6 +10955,66 @@ impl Worksheet {
         col: ColNum,
         result: impl Into<String>,
     ) -> &mut Worksheet {
+        self.set_formula_result_typed(row, col, FormulaResult::Inferred(result.into()))
+    }
+
+    /// Set the result for a formula, with its type.
+    ///
+    /// The [`Worksheet::set_formula_result()`] method infers the type of the
+    /// result from the result string. For example the string "007" is stored as
+    /// the number 7 and the string "TRUE" is stored as a boolean. The
+    /// `set_formula_result_typed()` method allows you to specify the type of
+    /// the result using a [`FormulaResult`] value, so that a text result like
+    /// "007" can be stored as text.
+    ///
+    /// See [`Worksheet::set_formula_result()`] above for details on when you
+    /// might need to set a formula result.
+    ///
+    /// # Parameters
+    ///
+    /// - `row`: The zero indexed row number.
+    /// - `col`: The zero indexed column number.
+    /// - `result`: The formula result as a [`FormulaResult`] value.
+    ///
+    /// # Warnings
+    ///
+    /// You will get a warning if you try to set a formula result for a cell
+    /// that doesn't have a formula.
+    ///
+    /// # Examples
+    ///
+    /// The following example demonstrates manually setting the result of a
+    /// formula, with its type.
+    ///
+    /// ```
+    /// # // This code is available in examples/doc_worksheet_set_formula_result_typed.rs
+    /// #
+    /// # use rust_xlsxwriter::{FormulaResult, Workbook, XlsxError};
+    /// #
+    /// # fn main() -> Result<(), XlsxError> {
+    /// #     // Create a new Excel file object.
+    /// #     let mut workbook = Workbook::new();
+    /// #
+    /// #     // Add a worksheet to the workbook.
+    /// #     let worksheet = workbook.add_worksheet();
+    /// #
+    ///     // Store the result as text instead of the number 7.
+    ///     worksheet
+    ///         .write_formula(0, 0, r#"=TEXT(7,"000")"#)?
+    ///         .set_formula_result_typed(0, 0, FormulaResult::String("007".to_string()));
+    /// #
+    /// #     workbook.save("formulas.xlsx")?;
+    /// #
+    /// #     Ok(())
+    /// # }
+    /// ```
+    ///
+    pub fn set_formula_result_typed(
+        &mut self,
+        row: RowNum,
+        col: ColNum,
+        result: FormulaResult,
+    ) -> &mut Worksheet {
         let lookup_row = if self.use_constant_memory {
             self.current_row
         } else {
@@ -10966,13 +11026,15 @@ impl Worksheet {
                 match cell {
                     CellType::Formula {
                         result: cell_result,
+                        result_type: cell_result_type,
                         ..
                     }
                     | CellType::ArrayFormula {
                         result: cell_result,
+                        result_type: cell_result_type,
                         ..
                     } => {
-                        *cell_result = Box::from(result.into());
+                        (*cell_result, *cell_result_type) = result.into_value_and_type();
                     }
                     _ => {
                         warn_or_log!("Cell ({row}, {col}) doesn't contain a formula.");
@@ -16483,10 +16545,10 @@ impl Worksheet {
         };
 
         // Set the formula result to the default or user defined
-        let result = if formula.result.is_empty() {
-            self.default_result.clone()
+        let (result, result_type) = if formula.result.is_empty() {
+            (self.default_result.clone(), FormulaResultType::Inferred)
         } else {
-            formula.result.clone()
+            (formula.result.clone(), formula.result_type)
         };
 
         // Create the appropriate cell type to hold the data.
@@ -16494,6 +16556,7 @@ impl Worksheet {
             formula: Box::from(formula.formula_string),
             xf_index,
             result,
+            result_type,
         };
 
         self.insert_cell(row, col, cell)?;
@@ -16545,10 +16608,10 @@ impl Worksheet {
         }
 
         // Set the formula result to the default or user defined
-        let result = if formula.result.is_empty() {
-            self.default_result.clone()
+        let (result, result_type) = if formula.result.is_empty() {
+            (self.default_result.clone(), FormulaResultType::Inferred)
         } else {
-            formula.result.clone()
+            (formula.result.clone(), formula.result_type)
         };
 
         // Create the appropriate cell type to hold the data.
@@ -16556,6 +16619,7 @@ impl Worksheet {
             formula: Box::from(formula.formula_string),
             xf_index,
             result,
+            result_type,
             is_dynamic,
             range: range.into_boxed_str(),
         };
@@ -20339,6 +20403,7 @@ impl Worksheet {
                         formula,
                         xf_index,
                         result,
+                        result_type,
                     } => {
                         let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                         Self::write_formula_cell(
@@ -20348,6 +20413,7 @@ impl Worksheet {
                             formula,
                             xf_index,
                             result,
+                            *result_type,
                         );
                     }
 
@@ -20355,6 +20421,7 @@ impl Worksheet {
                         formula,
                         xf_index,
                         result,
+                        result_type,
                         is_dynamic,
                         range,
                     } => {
@@ -20366,6 +20433,7 @@ impl Worksheet {
                             formula,
                             xf_index,
                             result,
+                            *result_type,
                             *is_dynamic,
                             range,
                         );
@@ -20601,6 +20669,7 @@ impl Worksheet {
                     formula,
                     xf_index,
                     result,
+                    result_type,
                 } => {
                     let xf_index = self.get_cell_xf_index(*xf_index, row_options, col_num);
                     Self::write_formula_cell(
@@ -20610,6 +20679,7 @@ impl Worksheet {
                         formula,
                         xf_index,
                         result,
+                        *result_type,
                     );
                 }
 
@@ -20617,6 +20687,7 @@ impl Worksheet {
                     formula,
                     xf_index,
                     result,
+                    result_type,
                     is_dynamic,
                     range,
                 } => {
@@ -20628,6 +20699,7 @@ impl Worksheet {
                         formula,
                         xf_index,
                         result,
+                        *result_type,
                         *is_dynamic,
                         range,
                     );
@@ -21203,10 +21275,17 @@ impl Worksheet {
         }
     }
 
-    // Get the cell type attribute for a formula result, based on the result
-    // string. Only finite numbers are treated as numeric results since Rust
-    // also parses strings like "NaN" and "inf" as f64 values.
-    fn formula_result_type(result: &str) -> &'static str {
+    // Get the cell type attribute for a formula result. For inferred results
+    // this is based on the result string.
+    fn formula_result_type(result: &str, result_type: FormulaResultType) -> &'static str {
+        match result_type {
+            FormulaResultType::Error => return r#" t="e""#,
+            FormulaResultType::Number => return "",
+            FormulaResultType::String => return r#" t="str""#,
+            FormulaResultType::Boolean => return r#" t="b""#,
+            FormulaResultType::Inferred => {}
+        }
+
         if result.parse::<f64>().is_ok_and(f64::is_finite) {
             // Handle/ignore for numeric results.
             return "";
@@ -21233,6 +21312,7 @@ impl Worksheet {
         formula: &str,
         xf_index: u32,
         result: &str,
+        result_type: FormulaResultType,
     ) {
         let style = if xf_index > 0 {
             format!(r#" s="{xf_index}""#)
@@ -21241,18 +21321,21 @@ impl Worksheet {
         };
 
         // Get the result type attribute.
-        let result_type = Self::formula_result_type(result);
+        let result_type = Self::formula_result_type(result, result_type);
 
         let formula = crate::xmlwriter::escape_xml_escapes(formula);
         let formula = crate::xmlwriter::escape_xml_data(&formula);
         let result = crate::xmlwriter::escape_xml_escapes(result);
         let mut result = crate::xmlwriter::escape_xml_data(&result);
 
-        if result == "TRUE" {
-            result = Cow::Owned("1".to_string());
-        }
-        if result == "FALSE" {
-            result = Cow::Owned("0".to_string());
+        // Boolean results are stored as 1 or 0.
+        if result_type == r#" t="b""# {
+            if result == "TRUE" {
+                result = Cow::Owned("1".to_string());
+            }
+            if result == "FALSE" {
+                result = Cow::Owned("0".to_string());
+            }
         }
 
         write!(
@@ -21271,6 +21354,7 @@ impl Worksheet {
         formula: &str,
         xf_index: u32,
         result: &str,
+        result_type: FormulaResultType,
         is_dynamic: bool,
         range: &str,
     ) {
@@ -21283,18 +21367,21 @@ impl Worksheet {
         let cm = if is_dynamic { r#" cm="1""# } else { "" };
 
         // Get the result type attribute.
-        let result_type = Self::formula_result_type(result);
+        let result_type = Self::formula_result_type(result, result_type);
 
         let formula = crate::xmlwriter::escape_xml_escapes(formula);
         let formula = crate::xmlwriter::escape_xml_data(&formula);
         let result = crate::xmlwriter::escape_xml_escapes(result);
         let mut result = crate::xmlwriter::escape_xml_data(&result);
 
-        if result == "TRUE" {
-            result = Cow::Owned("1".to_string());
-        }
-        if result == "FALSE" {
-            result = Cow::Owned("0".to_string());
+        // Boolean results are stored as 1 or 0.
+        if result_type == r#" t="b""# {
+            if result == "TRUE" {
+                result = Cow::Owned("1".to_string());
+            }
+            if result == "FALSE" {
+                result = Cow::Owned("0".to_string());
+            }
         }
 
         write!(
@@ -22701,6 +22788,7 @@ enum CellType {
         formula: Box<str>,
         xf_index: u32,
         result: Box<str>,
+        result_type: FormulaResultType,
         is_dynamic: bool,
         range: Box<str>,
     },
@@ -22723,6 +22811,7 @@ enum CellType {
         formula: Box<str>,
         xf_index: u32,
         result: Box<str>,
+        result_type: FormulaResultType,
     },
     Number {
         number: f64,
