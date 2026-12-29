@@ -11,7 +11,7 @@ mod tests;
 #[cfg(feature = "chrono")]
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
 
-use crate::utility::utf16_len;
+use crate::utility::{self, utf16_len};
 use crate::{ExcelDateTime, Formula, IntoExcelDateTime, XlsxError};
 use std::fmt;
 
@@ -1357,7 +1357,7 @@ impl IntoDataValidationValue for u32 {
 
 impl IntoDataValidationValue for f64 {
     fn to_string_value(&self) -> String {
-        self.to_string()
+        utility::format_number(*self)
     }
 }
 

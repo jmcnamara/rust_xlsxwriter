@@ -925,7 +925,7 @@ use crate::xmlwriter::{
     cursor_to_string, escape_attribute_escapes, xml_data_element_only, xml_empty_tag, xml_end_tag,
     xml_formula_element_only, xml_start_tag, xml_start_tag_only,
 };
-use crate::{Color, ExcelDateTime, Format, Formula, XlsxError};
+use crate::{utility, Color, ExcelDateTime, Format, Formula, XlsxError};
 
 // -----------------------------------------------------------------------
 // ConditionalFormat trait
@@ -6657,7 +6657,13 @@ macro_rules! conditional_format_value_from_number {
         }
     )*)
 }
-conditional_format_value_from_number!(u8 i8 u16 i16 u32 i32 f32 f64);
+conditional_format_value_from_number!(u8 i8 u16 i16 u32 i32 f32);
+
+impl From<f64> for ConditionalFormatValue {
+    fn from(value: f64) -> ConditionalFormatValue {
+        ConditionalFormatValue::new_from_string(utility::format_number(value))
+    }
+}
 
 impl From<Formula> for ConditionalFormatValue {
     fn from(value: Formula) -> ConditionalFormatValue {

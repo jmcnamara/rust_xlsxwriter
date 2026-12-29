@@ -3680,23 +3680,23 @@ impl Chart {
         xml_empty_tag(&mut self.writer, "c:yMode", &[("val", "edge")]);
 
         if let Some(value) = layout.x_offset {
-            let attributes = [("val", value.to_string())];
+            let attributes = [("val", utility::format_number(value))];
             xml_empty_tag(&mut self.writer, "c:x", &attributes);
         }
 
         if let Some(value) = layout.y_offset {
-            let attributes = [("val", value.to_string())];
+            let attributes = [("val", utility::format_number(value))];
             xml_empty_tag(&mut self.writer, "c:y", &attributes);
         }
 
         if layout.has_dimensions {
             if let Some(value) = layout.width {
-                let attributes = [("val", value.to_string())];
+                let attributes = [("val", utility::format_number(value))];
                 xml_empty_tag(&mut self.writer, "c:w", &attributes);
             }
 
             if let Some(value) = layout.height {
-                let attributes = [("val", value.to_string())];
+                let attributes = [("val", utility::format_number(value))];
                 xml_empty_tag(&mut self.writer, "c:h", &attributes);
             }
         }
@@ -5294,14 +5294,14 @@ impl Chart {
 
     // Write the <c:forward> element.
     fn write_trendline_forward(&mut self, value: f64) {
-        let attributes = [("val", value.to_string())];
+        let attributes = [("val", utility::format_number(value))];
 
         xml_empty_tag(&mut self.writer, "c:forward", &attributes);
     }
 
     // Write the <c:backward> element.
     fn write_trendline_backward(&mut self, value: f64) {
-        let attributes = [("val", value.to_string())];
+        let attributes = [("val", utility::format_number(value))];
 
         xml_empty_tag(&mut self.writer, "c:backward", &attributes);
     }
@@ -5353,7 +5353,7 @@ impl Chart {
 
     // Write the <c:intercept> element.
     fn write_trendline_intercept(&mut self, value: f64) {
-        let attributes = [("val", value.to_string())];
+        let attributes = [("val", utility::format_number(value))];
 
         xml_empty_tag(&mut self.writer, "c:intercept", &attributes);
     }
@@ -5424,7 +5424,7 @@ impl Chart {
 
     // Write the <c:val> element.
     fn write_error_value(&mut self, value: f64) {
-        let attributes = [("val", value.to_string())];
+        let attributes = [("val", utility::format_number(value))];
 
         xml_empty_tag(&mut self.writer, "c:val", &attributes);
     }
@@ -11467,7 +11467,7 @@ impl ChartAxis {
     where
         T: Into<f64>,
     {
-        self.max = max.into().to_string();
+        self.max = utility::format_number(max.into());
         self
     }
 
@@ -11485,7 +11485,7 @@ impl ChartAxis {
     where
         T: Into<f64>,
     {
-        self.min = min.into().to_string();
+        self.min = utility::format_number(min.into());
         self
     }
 
@@ -11659,7 +11659,7 @@ impl ChartAxis {
             return self;
         }
 
-        self.major_unit = value.to_string();
+        self.major_unit = utility::format_number(value);
         self
     }
 
@@ -11682,7 +11682,7 @@ impl ChartAxis {
             return self;
         }
 
-        self.minor_unit = value.to_string();
+        self.minor_unit = utility::format_number(value);
         self
     }
 
@@ -17512,7 +17512,7 @@ impl fmt::Display for ChartAxisCrossing {
             Self::Min => write!(f, "min"),
             Self::Max => write!(f, "max"),
             Self::Automatic => write!(f, "autoZero"),
-            Self::AxisValue(value) => write!(f, "{value}"),
+            Self::AxisValue(value) => write!(f, "{}", utility::format_number(*value)),
             Self::CategoryNumber(index) => write!(f, "{index}"),
         }
     }

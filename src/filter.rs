@@ -844,7 +844,7 @@ impl FilterData {
         // comparisons to "numbers stored as strings".
         FilterData {
             data_type: FilterDataType::Number,
-            string: value.to_string(),
+            string: crate::utility::format_number(value),
             number: value,
             criteria,
         }

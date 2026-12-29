@@ -10,7 +10,7 @@ mod tests;
 
 use std::{collections::HashMap, fmt, hash::Hash, sync::OnceLock};
 
-use crate::Color;
+use crate::{utility, Color};
 
 /// The `Format` struct is used to define cell formatting for data in a
 /// worksheet.
@@ -1186,7 +1186,7 @@ impl Format {
     where
         T: Into<f64>,
     {
-        self.font.size = font_size.into().to_string();
+        self.font.size = utility::format_number(font_size.into());
         self
     }
 

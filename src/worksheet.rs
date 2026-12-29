@@ -20121,12 +20121,12 @@ impl Worksheet {
     // Write the <pageMargins> element.
     fn write_page_margins(&mut self) {
         let attributes = [
-            ("left", self.margin_left.to_string()),
-            ("right", self.margin_right.to_string()),
-            ("top", self.margin_top.to_string()),
-            ("bottom", self.margin_bottom.to_string()),
-            ("header", self.margin_header.to_string()),
-            ("footer", self.margin_footer.to_string()),
+            ("left", utility::format_number(self.margin_left)),
+            ("right", utility::format_number(self.margin_right)),
+            ("top", utility::format_number(self.margin_top)),
+            ("bottom", utility::format_number(self.margin_bottom)),
+            ("header", utility::format_number(self.margin_header)),
+            ("footer", utility::format_number(self.margin_footer)),
         ];
 
         xml_empty_tag(&mut self.writer, "pageMargins", &attributes);
@@ -21902,11 +21902,11 @@ impl Worksheet {
         let mut attributes = vec![];
 
         if let Some(max) = sparkline.custom_max {
-            attributes.push(("manualMax", max.to_string()));
+            attributes.push(("manualMax", utility::format_number(max)));
         }
 
         if let Some(min) = sparkline.custom_min {
-            attributes.push(("manualMin", min.to_string()));
+            attributes.push(("manualMin", utility::format_number(min)));
         }
 
         match sparkline.sparkline_type {
@@ -21920,7 +21920,7 @@ impl Worksheet {
         }
 
         if let Some(weight) = sparkline.line_weight {
-            attributes.push(("lineWeight", weight.to_string()));
+            attributes.push(("lineWeight", utility::format_number(weight)));
         }
 
         if sparkline.date_range.has_data() {

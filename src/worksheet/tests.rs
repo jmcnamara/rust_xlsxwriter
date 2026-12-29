@@ -87,6 +87,21 @@ mod worksheet_tests {
     }
 
     #[test]
+    fn test_page_margins_with_large_and_small_numbers() {
+        let mut worksheet = Worksheet::new();
+
+        // Check for the Excel exponent form of very large or small numbers.
+        worksheet.set_margins(1e-300, 1e300, 0.75, 0.75, 0.3, 0.3);
+
+        worksheet.write_page_margins();
+
+        let got = xmlwriter::cursor_to_str(&worksheet.writer);
+        let expected = r#"<pageMargins left="1E-300" right="1.0000000000000001E+300" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>"#;
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
     fn test_hyperlink_with_escaped_strings() {
         let mut worksheet = Worksheet::new();
 

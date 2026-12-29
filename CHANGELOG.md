@@ -98,6 +98,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [XlsxWriter Issue #1254]: https://github.com/jmcnamara/XlsxWriter/issues/1254
 
+- Fixed issue where very large or small numbers in settings such as
+  [`ChartAxis::set_max()`] and [`Worksheet::set_margins()`] weren't written in
+  the Excel exponent form. See [Issue #260].
+
+  [Issue #260]: https://github.com/jmcnamara/rust_xlsxwriter/issues/260
+
 
 ## [0.107.0] - 2026-12-21
 

@@ -7,7 +7,7 @@
 #![warn(missing_docs)]
 
 use crate::drawing::{DrawingObject, DrawingType};
-use crate::utility::utf16_len;
+use crate::utility::{self, utf16_len};
 use crate::vml::VmlInfo;
 use crate::{ColNum, Color, FontScheme, Format, ObjectMovement, RowNum, COL_MAX, ROW_MAX};
 
@@ -542,7 +542,7 @@ impl Note {
     where
         T: Into<f64>,
     {
-        self.format.font.size = font_size.into().to_string();
+        self.format.font.size = utility::format_number(font_size.into());
         self
     }
 

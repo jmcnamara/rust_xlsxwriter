@@ -8,8 +8,8 @@
 mod chart_tests {
 
     use crate::chart::{
-        Chart, ChartFont, ChartRange, ChartSeries, ChartTitle, ChartTrendline, ChartTrendlineType,
-        ChartType, XlsxError,
+        Chart, ChartAxisCrossing, ChartFont, ChartRange, ChartSeries, ChartTitle, ChartTrendline,
+        ChartTrendlineType, ChartType, XlsxError,
     };
     use crate::test_functions::xml_to_vec;
     use crate::{xmlwriter, ChartRangeCacheDataType};
@@ -486,5 +486,25 @@ mod chart_tests {
         );
 
         assert_eq!(expected, got);
+    }
+
+    #[test]
+    fn test_axis_with_large_and_small_numbers() {
+        let mut chart = Chart::new(ChartType::Scatter);
+
+        // Check for the Excel exponent form of very large or small numbers.
+        chart
+            .y_axis()
+            .set_max(1e300)
+            .set_min(1e-300)
+            .set_major_unit(1e300)
+            .set_minor_unit(1e-300)
+            .set_crossing(ChartAxisCrossing::AxisValue(1e300));
+
+        assert_eq!("1.0000000000000001E+300", chart.y_axis.max);
+        assert_eq!("1E-300", chart.y_axis.min);
+        assert_eq!("1.0000000000000001E+300", chart.y_axis.major_unit);
+        assert_eq!("1E-300", chart.y_axis.minor_unit);
+        assert_eq!("1.0000000000000001E+300", chart.y_axis.crossing.to_string());
     }
 }
