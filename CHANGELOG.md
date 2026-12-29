@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Feature Request #203]: https://github.com/jmcnamara/rust_xlsxwriter/issues/203
 
+### Changed
+
+- Changed [`Worksheet::write_number()`] and [`Worksheet::write()`] to write NaN
+  and Infinity values as the Excel errors `#NUM!` and `#DIV/0!` instead of the
+  strings "NAN", "INF" and "-INF". A string can still be set with
+  [`Worksheet::set_nan_value()`], [`Worksheet::set_infinity_value()`] and
+  [`Worksheet::set_neg_infinity_value()`]. See also [Issue #255].
+
 ### Fixed
 
 - Fixed [`Worksheet::embed_image()`] where Excel reported an error when some,

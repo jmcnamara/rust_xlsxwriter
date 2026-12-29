@@ -1651,9 +1651,9 @@ pub struct Worksheet {
     max_col_width: u32,
     hide_unused_rows: bool,
     has_sheet_data: bool,
-    nan: String,
-    infinity: String,
-    neg_infinity: String,
+    nan: Option<String>,
+    infinity: Option<String>,
+    neg_infinity: Option<String>,
     ignored_errors: HashMap<IgnoreError, String>,
     ignored_error_cells: HashSet<(RowNum, ColNum, RowNum, ColNum)>,
     max_outline_row_level: u8,
@@ -1907,9 +1907,9 @@ impl Worksheet {
             max_digit_width: 7,
             max_col_width: 1790,
             hide_unused_rows: false,
-            nan: "NAN".to_string(),
-            infinity: "INF".to_string(),
-            neg_infinity: "-INF".to_string(),
+            nan: None,
+            infinity: None,
+            neg_infinity: None,
             ignored_errors: HashMap::new(),
             ignored_error_cells: HashSet::new(),
             max_outline_row_level: 0,
@@ -2782,8 +2782,9 @@ impl Worksheet {
     /// of +/- 999,999,999,999,999 (15 digits).
     ///
     /// Excel doesn't have handling for NaN or INF floating point numbers. These
-    /// will be stored as the strings "NAN", "INF", and "-INF" strings or the
-    /// values set with [`Worksheet::set_nan_value()`],
+    /// will be stored as the Excel errors `#NUM!` and `#DIV/0!`, in the same
+    /// way as Excel stores them for formula results, or as the strings set
+    /// with [`Worksheet::set_nan_value()`],
     /// [`Worksheet::set_infinity_value()`] or
     /// [`Worksheet::set_neg_infinity_value()`].
     ///
@@ -2874,8 +2875,9 @@ impl Worksheet {
     /// of +/- 999,999,999,999,999 (15 digits).
     ///
     /// Excel doesn't have handling for NaN or INF floating point numbers. These
-    /// will be stored as the strings "NAN", "INF", and "-INF" strings or the
-    /// values set with [`Worksheet::set_nan_value()`],
+    /// will be stored as the Excel errors `#NUM!` and `#DIV/0!`, in the same
+    /// way as Excel stores them for formula results, or as the strings set
+    /// with [`Worksheet::set_nan_value()`],
     /// [`Worksheet::set_infinity_value()`] or
     /// [`Worksheet::set_neg_infinity_value()`].
     ///
@@ -15514,16 +15516,11 @@ impl Worksheet {
         Ok(self)
     }
 
-    /// Set the default string used for NaN values.
+    /// Set a string to write for NaN values.
     ///
-    /// Excel doesn't support storing `NaN` (Not a Number) values. If a `NAN` is
-    /// generated as the result of a calculation Excel stores and displays the
-    /// error `#NUM!`. However, this error isn't usually used outside of a
-    /// formula result and it isn't stored as a number.
-    ///
-    /// In order to deal with [`f64::NAN`] in a reasonable way `rust_xlsxwriter`
-    /// writes it as the string "NAN". The `set_nan_value()` method allows you
-    /// to override this default value.
+    /// By default `rust_xlsxwriter` writes [`f64::NAN`] as the Excel error
+    /// `#NUM!`. The `set_nan_value()` method allows you to write a string, such
+    /// as "NaN", instead.
     ///
     /// # Parameters
     ///
@@ -15572,20 +15569,15 @@ impl Worksheet {
     /// src="https://rustxlsxwriter.github.io/images/worksheet_set_nan_string.png">
     ///
     pub fn set_nan_value(&mut self, value: impl Into<String>) -> &mut Worksheet {
-        self.nan = value.into();
+        self.nan = Some(value.into());
         self
     }
 
-    /// Set the default string used for Infinite values.
+    /// Set a string to write for Infinite values.
     ///
-    /// Excel doesn't support storing `Inf` (infinity) values. If an `Inf` is
-    /// generated as the result of a calculation Excel stores and displays the
-    /// error `#DIV/0`. However, this error isn't usually used outside of a
-    /// formula result and it isn't stored as a number.
-    ///
-    /// In order to deal with [`f64::INFINITY`] in a reasonable way
-    /// `rust_xlsxwriter` writes it as the string "INF". The
-    /// `set_infinite_value()` method allows you to override this default value.
+    /// By default `rust_xlsxwriter` writes [`f64::INFINITY`] as the Excel error
+    /// `#DIV/0!`. The `set_infinity_value()` method allows you to write a
+    /// string, such as "Inf", instead.
     ///
     /// See the example for [`Worksheet::set_nan_value()`] above.
     ///
@@ -15594,22 +15586,15 @@ impl Worksheet {
     /// - `value`: The string to use for `Inf` values.
     ///
     pub fn set_infinity_value(&mut self, value: impl Into<String>) -> &mut Worksheet {
-        self.infinity = value.into();
+        self.infinity = Some(value.into());
         self
     }
 
-    /// Set the default string used for negative Infinite values.
+    /// Set a string to write for negative Infinite values.
     ///
-    /// Excel doesn't support storing `-Inf` (negative infinity) values. If a
-    /// `-Inf` is generated as the result of a calculation Excel stores and
-    /// displays the error `#DIV/0`. However, this error isn't usually used
-    /// outside of a formula result and it isn't stored as a number.
-    ///
-    ///
-    /// In order to deal with [`f64::NEG_INFINITY`] in a reasonable way
-    /// `rust_xlsxwriter` writes it as the string "-INF". The
-    /// `set_infinite_value()` method method allows you to override this default
-    /// value.
+    /// By default `rust_xlsxwriter` writes [`f64::NEG_INFINITY`] as the Excel
+    /// error `#DIV/0!`. The `set_neg_infinity_value()` method allows you to
+    /// write a string, such as "-Inf", instead.
     ///
     /// See the example for [`Worksheet::set_nan_value()`] above.
     ///
@@ -15618,7 +15603,7 @@ impl Worksheet {
     /// - `value`: The string to use for `-Inf` values.
     ///
     pub fn set_neg_infinity_value(&mut self, value: impl Into<String>) -> &mut Worksheet {
-        self.neg_infinity = value.into();
+        self.neg_infinity = Some(value.into());
         self
     }
 
@@ -16307,18 +16292,28 @@ impl Worksheet {
             return Err(XlsxError::RowColumnLimitError);
         }
 
-        // Excel doesn't have a NAN type/value so write a string instead.
+        // Excel doesn't have a NaN type/value so write the #NUM! error that
+        // Excel uses for NaN results, or a user defined string.
         if number.is_nan() {
-            return self.store_string(row, col, self.nan.clone(), format);
+            return match self.nan.clone() {
+                Some(nan) => self.store_string(row, col, nan, format),
+                None => self.store_error(row, col, CellError::Num, format),
+            };
         }
 
-        // Excel doesn't have an Infinity type/value so write a string instead.
+        // Excel doesn't have an Infinity type/value so write the #DIV/0! error
+        // that Excel uses for Infinity results, or a user defined string.
         if number.is_infinite() {
-            if number == f64::INFINITY {
-                return self.store_string(row, col, self.infinity.clone(), format);
-            }
+            let infinity = if number == f64::INFINITY {
+                self.infinity.clone()
+            } else {
+                self.neg_infinity.clone()
+            };
 
-            return self.store_string(row, col, self.neg_infinity.clone(), format);
+            return match infinity {
+                Some(infinity) => self.store_string(row, col, infinity, format),
+                None => self.store_error(row, col, CellError::Div0, format),
+            };
         }
 
         // Get the index of the format object, if any.

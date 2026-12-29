@@ -1474,6 +1474,7 @@ mod theme_color04;
 mod top_left_cell01;
 mod top_left_cell02;
 mod top_left_cell03;
+mod types11;
 mod utf8_06;
 mod vml01;
 mod vml02;
