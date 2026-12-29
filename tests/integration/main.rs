@@ -503,6 +503,7 @@ mod chart_stock02;
 mod chart_stock03;
 mod chart_str01;
 mod chart_str02;
+mod chart_str03;
 mod chart_table01;
 mod chart_table02;
 mod chart_table03;

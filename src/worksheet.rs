@@ -18483,7 +18483,11 @@ impl Worksheet {
                     for col_num in first_col..=last_col {
                         match columns.get(&col_num) {
                             Some(cell) => match cell {
-                                CellType::String { string, .. } => {
+                                CellType::String { string, .. }
+                                | CellType::InlineString { string, .. }
+                                | CellType::RichString {
+                                    raw_string: string, ..
+                                } => {
                                     data.push(string.to_string());
                                     cache.cache_type = ChartRangeCacheDataType::String;
                                 }

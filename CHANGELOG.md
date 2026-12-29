@@ -86,6 +86,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [XlsxWriter Issue #1253]: https://github.com/jmcnamara/XlsxWriter/issues/1253
 
+- Fixed issue in [`Chart`] where data from [`Worksheet::write_rich_string()`]
+  cells wasn't included in the chart series names and categories. See
+  [XlsxWriter Issue #1254].
+
+  [XlsxWriter Issue #1254]: https://github.com/jmcnamara/XlsxWriter/issues/1254
+
 
 ## [0.107.0] - 2026-12-21
 
