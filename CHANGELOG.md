@@ -110,6 +110,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #259]: https://github.com/jmcnamara/rust_xlsxwriter/issues/259
 
+- Fixed issue in [`Image::set_url()`] and [`Shape::set_url()`] where links to
+  a cell in another file, such as `file:///other.xlsx#'My Sheet'!A1`, didn't
+  go to the cell in newer versions of Excel. See [Issue #262].
+
+  [Issue #262]: https://github.com/jmcnamara/rust_xlsxwriter/issues/262
+
 
 ## [0.107.0] - 2026-12-21
 

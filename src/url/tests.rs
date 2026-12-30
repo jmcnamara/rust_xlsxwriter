@@ -15,6 +15,7 @@ mod url_tests {
         let valid_escapes = [
             "%20", // Space
             "%22", // Double quote "
+            "%23", // Hash #
             "%25", // Percent sign %
             "%60", // Backtick `
             "%3c", "%3C", // Less than <
@@ -82,5 +83,20 @@ mod url_tests {
             url.initialize().unwrap();
             assert_eq!(expected, url.target(), "for link {link:?}");
         }
+    }
+
+    #[test]
+    fn test_escaped_hash_in_file_name() {
+        // Check for a file name with an escaped # and a separate anchor.
+        let mut url = Url::new("file:///a%23b.xlsx#Second!C7");
+        url.initialize().unwrap();
+        assert_eq!("a%23b.xlsx", url.target());
+        assert_eq!("Second!C7", url.anchor);
+
+        // Check for the same link from an object like an image.
+        let mut url = Url::new("file:///a%23b.xlsx#Second!C7");
+        url.is_object_link = true;
+        url.initialize().unwrap();
+        assert_eq!("a%23b.xlsx#Second!C7", url.target());
     }
 }

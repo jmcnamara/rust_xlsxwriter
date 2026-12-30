@@ -437,14 +437,10 @@ impl Url {
                 self.link = parts[0].to_string();
             }
 
-            // Set up the relationship link. This doesn't usually contain the
-            // anchor unless it is a link from an object like an image.
-            if self.is_object_link {
-                if is_relative_path {
-                    self.relationship_link = self.link.replace('\\', "/");
-                } else {
-                    self.relationship_link.clone_from(&self.original_url);
-                }
+            // Set up the relationship link. For links from an object like an
+            // image the anchor is added after escaping, in escape_strings().
+            if self.is_object_link && is_relative_path {
+                self.relationship_link = self.link.replace('\\', "/");
             } else {
                 self.relationship_link.clone_from(&self.link);
             }
@@ -501,6 +497,14 @@ impl Url {
         // Excel additionally escapes # to %23 in file paths.
         if self.link_type == HyperlinkType::File {
             self.relationship_link = self.relationship_link.replace('#', "%23");
+
+            // Links from objects like images store the anchor in the target,
+            // after an unescaped #. Excel doesn't escape characters like spaces
+            // in the anchor.
+            if self.is_object_link && !self.anchor.is_empty() {
+                let anchor = crate::xmlwriter::escape_url_control_chars(&self.anchor);
+                self.relationship_link = format!("{}#{anchor}", self.relationship_link);
+            }
         }
     }
 
@@ -559,6 +563,7 @@ impl Url {
                 b"%20" // Space
                     | b"%25" // Percent sign %
                     | b"%22" // Double quote "
+                    | b"%23" // Hash #
                     | b"%60" // Backtick `
                     | b"%3c" | b"%3C" // Less than <
                     | b"%3e" | b"%3E" // Greater than >
