@@ -11,8 +11,8 @@ mod worksheet_tests {
     use crate::test_functions::xml_to_vec;
     use crate::worksheet::*;
     use crate::{
-        CellError, DataValidation, FilterCondition, FilterCriteria, Format, Image, Sparkline,
-        Table, TableColumn, Url, XlsxError,
+        CellError, DataValidation, FilterCondition, FilterCriteria, Format, Formula, Image,
+        Sparkline, Table, TableColumn, Url, XlsxError,
     };
     use pretty_assertions::assert_eq;
     use std::collections::HashMap;
@@ -1397,6 +1397,52 @@ mod worksheet_tests {
         for (string, expected) in strings {
             assert_eq!(expected, Worksheet::expand_header_footer_codes(string));
         }
+    }
+
+    #[test]
+    fn test_autofilter_hidden_rows() {
+        // Get the hidden state of the rows in the A2:A5 data range after applying
+        // a filter.
+        fn hidden_rows(filter: &FilterCondition) -> [bool; 4] {
+            let mut worksheet = Worksheet::new();
+
+            worksheet.write(0, 0, "Value").unwrap();
+            worksheet.write(1, 0, 0.1 + 0.2).unwrap();
+            worksheet.write(2, 0, 5).unwrap();
+
+            let formula = Formula::new(r#"=TEXT(7,"000")"#).set_result("007");
+            worksheet.write(3, 0, formula).unwrap();
+
+            let formula = Formula::new("=1>2").set_result("FALSE");
+            worksheet.write(4, 0, formula).unwrap();
+
+            worksheet.autofilter(0, 0, 4, 0).unwrap();
+            worksheet.filter_column(0, filter).unwrap();
+            worksheet.hide_autofilter_rows();
+
+            [
+                worksheet.changed_rows.get(&1).is_some_and(|row| row.hidden),
+                worksheet.changed_rows.get(&2).is_some_and(|row| row.hidden),
+                worksheet.changed_rows.get(&3).is_some_and(|row| row.hidden),
+                worksheet.changed_rows.get(&4).is_some_and(|row| row.hidden),
+            ]
+        }
+
+        // Check for a custom filter number match at Excel's 15 digit precision.
+        let filter = FilterCondition::new().add_custom_filter(FilterCriteria::EqualTo, 0.3);
+        assert_eq!([false, true, true, true], hidden_rows(&filter));
+
+        // Check for a list filter number stored as a string matching a number.
+        let filter = FilterCondition::new().add_list_filter("5");
+        assert_eq!([true, false, true, true], hidden_rows(&filter));
+
+        // Check for a list filter matching a formula string result.
+        let filter = FilterCondition::new().add_list_filter("007");
+        assert_eq!([true, true, false, true], hidden_rows(&filter));
+
+        // Check for a list filter matching a formula Boolean result.
+        let filter = FilterCondition::new().add_list_filter("FALSE");
+        assert_eq!([true, true, true, false], hidden_rows(&filter));
     }
 
     #[test]

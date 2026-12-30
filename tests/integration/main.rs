@@ -18,6 +18,7 @@ mod autofilter09;
 mod autofilter10;
 mod autofilter11;
 mod autofilter12;
+mod autofilter13;
 mod autofit01;
 mod autofit02;
 mod autofit03;

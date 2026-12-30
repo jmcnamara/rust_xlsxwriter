@@ -104,6 +104,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #260]: https://github.com/jmcnamara/rust_xlsxwriter/issues/260
 
+- Fixed issue in [`Worksheet::filter_column()`] where the rows hidden by
+  filters on formulas, booleans, numbers stored as text, or numbers like
+  `0.1 + 0.2` differed from Excel. See [Issue #259].
+
+  [Issue #259]: https://github.com/jmcnamara/rust_xlsxwriter/issues/259
+
 
 ## [0.107.0] - 2026-12-21
 

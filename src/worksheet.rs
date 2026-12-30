@@ -9118,6 +9118,15 @@ impl Worksheet {
     /// you need to manually hide some of the rows. See [Auto-hiding filtered
     /// rows].
     ///
+    /// Known cases where the automatic hiding of rows differs from Excel are:
+    ///
+    /// - List filters on dates, or on numbers with a number format, since Excel
+    ///   matches these against the displayed value of the cell.
+    /// - Formulas, which are compared using the result set with
+    ///   [`Worksheet::set_formula_result()`] or [`Formula::set_result()`]. This
+    ///   is 0 by default.
+    /// - Error values, which aren't matched.
+    ///
     /// [Auto-hiding filtered rows]:
     ///     https://rustxlsxwriter.github.io/formulas/autofilters.html#auto-hiding-filtered-rows
     ///
@@ -16091,8 +16100,12 @@ impl Worksheet {
     // Excel trims leading and trailing space and then does a lowercase
     // comparison. It also matches numbers against "numbers stored as strings".
     // It also treats "blanks" as empty cells but also any string that is
-    // composed of whitespace. See the test cases for examples. We try to match
-    // all these conditions.
+    // composed of whitespace. Booleans match the strings "TRUE" and "FALSE".
+    // Numbers are compared at Excel's 15 digit precision. See the test cases
+    // for examples. We try to match all these conditions.
+    //
+    // Excel matches dates, and numbers with a number format, against the
+    // displayed value of the cell. We don't try to handle that.
     fn row_matches_list_filter(
         &self,
         row_num: RowNum,
@@ -16100,53 +16113,39 @@ impl Worksheet {
         filter_condition: &FilterCondition,
         filter_strings: &[String],
     ) -> bool {
-        let mut has_cell_data = false;
+        match self.filter_cell_value(row_num, col_num) {
+            FilterCellValue::String(string) => {
+                let cell_string = string.to_lowercase();
+                let cell_string = cell_string.trim();
 
-        if let Some(columns) = self.data_table.get(&row_num) {
-            if let Some(cell) = columns.get(&col_num) {
-                has_cell_data = true;
-
-                match cell {
-                    CellType::String { string, .. }
-                    | CellType::RichString {
-                        raw_string: string, ..
-                    } => {
-                        let cell_string = string.to_lowercase();
-                        let cell_string = cell_string.trim();
-
-                        if filter_strings.iter().any(|filter| filter == cell_string) {
-                            return true;
-                        }
-
-                        if filter_condition.should_match_blanks && cell_string.is_empty() {
-                            return true;
-                        }
-                    }
-                    CellType::Number { number, .. } => {
-                        for filter in &filter_condition.list {
-                            if filter.data_type == FilterDataType::Number
-                                && number == &filter.number
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                    CellType::Blank { .. } if filter_condition.should_match_blanks => {
-                        return true;
-                    }
-                    // We don't currently try to handle matching any other data types.
-                    _ => {}
-                }
+                filter_strings.iter().any(|filter| filter == cell_string)
+                    || (filter_condition.should_match_blanks && cell_string.is_empty())
             }
-        }
+            FilterCellValue::Number(number) => {
+                let number = round_to_excel_precision(number);
 
-        // If there is no cell data then that qualifies as Blanks in Excel.
-        if !has_cell_data && filter_condition.should_match_blanks {
-            return true;
-        }
+                filter_condition.list.iter().any(|filter| {
+                    let filter_number = match filter.data_type {
+                        FilterDataType::Number => Some(filter.number),
+                        FilterDataType::String => filter.string.trim().parse::<f64>().ok(),
+                    };
 
-        // If none of the conditions match then we return false and hide the row.
-        false
+                    filter_number.is_some_and(|filter_number| {
+                        round_to_excel_precision(filter_number) == number
+                    })
+                })
+            }
+            FilterCellValue::Boolean(boolean) => {
+                let cell_string = if boolean { "true" } else { "false" };
+
+                filter_strings.iter().any(|filter| filter == cell_string)
+            }
+            // An empty cell qualifies as Blanks in Excel.
+            FilterCellValue::Blank => filter_condition.should_match_blanks,
+
+            // We don't currently try to handle matching any other data types.
+            FilterCellValue::Other => false,
+        }
     }
 
     // Check if the data in a cell matches one of the conditions and values is a
@@ -16183,13 +16182,13 @@ impl Worksheet {
     // Check if the data in a cell matches one custom filter.
     //
     // Excel trims leading and trailing space and then does a lowercase
-    // comparison. It also matches numbers against "numbers stored as strings".
-    // Numbers, including dates, are only compared with number filter values and
-    // strings are only compared with string filter values, apart from the
-    // "numbers stored as strings" case. The string criteria (like contains())
-    // don't match numbers, unless they are stored as strings. The negative
-    // criteria (like "not equal to") match any cell that doesn't match the
-    // positive criteria, including numbers and empty cells.
+    // comparison. Numbers, including dates and formula results, are only
+    // compared with number filter values, at Excel's 15 digit precision, and
+    // strings are only compared with string filter values. So a number filter
+    // value doesn't match a number stored as a string. The string criteria
+    // (like contains()) don't match numbers, unless they are stored as
+    // strings. The negative criteria (like "not equal to") match any cell that
+    // doesn't match the positive criteria, including numbers and empty cells.
     fn row_matches_custom_filter(
         &self,
         row_num: RowNum,
@@ -16238,24 +16237,15 @@ impl Worksheet {
                 .filter(|number| number.is_finite()),
         };
 
-        let cell = self
-            .data_table
-            .get(&row_num)
-            .and_then(|columns| columns.get(&col_num));
-
-        match cell {
-            Some(
-                CellType::String { string, .. }
-                | CellType::InlineString { string, .. }
-                | CellType::RichString {
-                    raw_string: string, ..
-                },
-            ) => {
+        match self.filter_cell_value(row_num, col_num) {
+            FilterCellValue::String(string) => {
                 let cell_string = string.to_lowercase();
                 let cell_string = cell_string.trim();
 
                 match criteria {
-                    FilterCriteria::EqualTo => cell_string == filter_string,
+                    FilterCriteria::EqualTo => {
+                        filter_number.is_none() && cell_string == filter_string
+                    }
                     FilterCriteria::BeginsWith => cell_string.starts_with(filter_string),
                     FilterCriteria::EndsWith => cell_string.ends_with(filter_string),
                     FilterCriteria::Contains => cell_string.contains(filter_string),
@@ -16270,27 +16260,81 @@ impl Worksheet {
                     _ => false,
                 }
             }
-            Some(CellType::Number { number, .. } | CellType::DateTime { number, .. }) => {
+            FilterCellValue::Number(number) => {
                 let Some(filter_number) = filter_number else {
                     return false;
                 };
 
+                let number = round_to_excel_precision(number);
+                let filter_number = round_to_excel_precision(filter_number);
+
                 match criteria {
-                    FilterCriteria::EqualTo => *number == filter_number,
-                    FilterCriteria::LessThan => *number < filter_number,
-                    FilterCriteria::GreaterThan => *number > filter_number,
-                    FilterCriteria::LessThanOrEqualTo => *number <= filter_number,
-                    FilterCriteria::GreaterThanOrEqualTo => *number >= filter_number,
+                    FilterCriteria::EqualTo => number == filter_number,
+                    FilterCriteria::LessThan => number < filter_number,
+                    FilterCriteria::GreaterThan => number > filter_number,
+                    FilterCriteria::LessThanOrEqualTo => number <= filter_number,
+                    FilterCriteria::GreaterThanOrEqualTo => number >= filter_number,
                     _ => false,
                 }
             }
             // An empty cell only matches an empty string, such as the " " used
             // by Excel in the "not equal to blank" filter.
-            None | Some(CellType::Blank { .. }) => {
+            FilterCellValue::Blank => {
                 criteria == FilterCriteria::EqualTo && filter_string.is_empty()
             }
+
             // We don't currently try to match any other data types.
-            _ => false,
+            FilterCellValue::Boolean(_) | FilterCellValue::Other => false,
+        }
+    }
+
+    // Get the value of a cell for comparison with autofilter conditions.
+    // Formulas are compared using their stored result, which is 0 unless it
+    // has been set by the user.
+    fn filter_cell_value(&self, row_num: RowNum, col_num: ColNum) -> FilterCellValue<'_> {
+        let cell = self
+            .data_table
+            .get(&row_num)
+            .and_then(|columns| columns.get(&col_num));
+
+        match cell {
+            Some(
+                CellType::String { string, .. }
+                | CellType::InlineString { string, .. }
+                | CellType::RichString {
+                    raw_string: string, ..
+                },
+            ) => FilterCellValue::String(string),
+
+            Some(CellType::Number { number, .. } | CellType::DateTime { number, .. }) => {
+                FilterCellValue::Number(*number)
+            }
+
+            Some(CellType::Boolean { boolean, .. }) => FilterCellValue::Boolean(*boolean),
+
+            Some(
+                CellType::Formula {
+                    result,
+                    result_type,
+                    ..
+                }
+                | CellType::ArrayFormula {
+                    result,
+                    result_type,
+                    ..
+                },
+            ) => match Self::formula_result_type(result, *result_type) {
+                "" => result
+                    .parse::<f64>()
+                    .map_or(FilterCellValue::Other, FilterCellValue::Number),
+                r#" t="str""# => FilterCellValue::String(result),
+                r#" t="b""# => FilterCellValue::Boolean(&**result == "TRUE"),
+                _ => FilterCellValue::Other,
+            },
+
+            None | Some(CellType::Blank { .. }) => FilterCellValue::Blank,
+
+            _ => FilterCellValue::Other,
         }
     }
 
@@ -22685,6 +22729,21 @@ impl<T: IntoExcelData, E: IntoExcelData> IntoExcelData for Result<T, E> {
 // Round to the closest integer number of emu units.
 fn round_to_emus(dimension: f64) -> f64 {
     (dimension * 9525.0).round()
+}
+
+// Round a number to the 15 significant digits that Excel uses when it compares
+// numbers in autofilters.
+fn round_to_excel_precision(number: f64) -> f64 {
+    format!("{number:.14e}").parse().unwrap_or(number)
+}
+
+// The value of a cell for comparison with autofilter conditions.
+enum FilterCellValue<'a> {
+    String(&'a str),
+    Number(f64),
+    Boolean(bool),
+    Blank,
+    Other,
 }
 
 // Struct to contain a cell range with some utility debug and other methods.
