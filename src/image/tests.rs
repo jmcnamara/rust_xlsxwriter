@@ -222,6 +222,37 @@ mod image_tests {
     }
 
     #[test]
+    fn bmp_negative_width() {
+        // Check for an error with a malformed negative BMP width.
+        let mut data = vec![0u8; 54];
+        let width: i32 = -100;
+        let height: i32 = 50;
+
+        data[0] = b'B';
+        data[1] = b'M';
+        data[18..22].copy_from_slice(&width.to_le_bytes());
+        data[22..26].copy_from_slice(&height.to_le_bytes());
+
+        let image = Image::new_from_buffer(&data);
+        assert!(matches!(image, Err(XlsxError::ImageDimensionError)));
+    }
+
+    #[test]
+    fn small_gif() {
+        // Check for a small, but valid, 43 byte GIF.
+        let data = [
+            0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0xFF, 0xFF, 0xFF, 0x21, 0xF9, 0x04, 0x01, 0x00, 0x00, 0x00, 0x00, 0x2C,
+            0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x02, 0x02, 0x44, 0x01, 0x00,
+            0x3B,
+        ];
+
+        let image = Image::new_from_buffer(&data).unwrap();
+        assert_eq!(1.0, image.width());
+        assert_eq!(1.0, image.height());
+    }
+
+    #[test]
     fn test_image_on_chartsheet() {
         // Check for an inserted or embedded image added to a chartsheet.
         let mut chartsheet = crate::Worksheet::new_chartsheet();
