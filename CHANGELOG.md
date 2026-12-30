@@ -116,6 +116,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #262]: https://github.com/jmcnamara/rust_xlsxwriter/issues/262
 
+- Fixed issue in [`ChartTrendline::set_label_font()`] and
+  [`ChartTrendline::set_label_format()`] where the label formatting wasn't
+  applied when only the R-squared value was displayed. See [Issue #263].
+
+  [Issue #263]: https://github.com/jmcnamara/rust_xlsxwriter/issues/263
+
 
 ## [0.107.0] - 2026-12-21
 

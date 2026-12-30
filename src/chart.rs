@@ -5274,7 +5274,12 @@ impl Chart {
 
         if trendline.display_equation {
             // Write the c:dispEq element.
-            self.write_trendline_display_equation(trendline);
+            self.write_trendline_display_equation();
+        }
+
+        if trendline.display_r_squared || trendline.display_equation {
+            // Write the c:trendlineLbl element.
+            self.write_trendline_label(trendline);
         }
 
         xml_end_tag(&mut self.writer, "c:trendline");
@@ -5314,13 +5319,10 @@ impl Chart {
     }
 
     // Write the <c:dispEq> element.
-    fn write_trendline_display_equation(&mut self, trendline: &ChartTrendline) {
+    fn write_trendline_display_equation(&mut self) {
         let attributes = [("val", "1")];
 
         xml_empty_tag(&mut self.writer, "c:dispEq", &attributes);
-
-        // Write the c:trendlineLbl element.
-        self.write_trendline_label(trendline);
     }
 
     // Write the <c:trendlineLbl> element.

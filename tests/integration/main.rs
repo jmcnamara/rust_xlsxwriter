@@ -411,6 +411,7 @@ mod chart_format32;
 mod chart_format33;
 mod chart_format34;
 mod chart_format35;
+mod chart_format36;
 mod chart_gap01;
 mod chart_gap02;
 mod chart_gap03;
