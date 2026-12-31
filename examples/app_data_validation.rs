@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! Example of how to add data validation and dropdown lists using the
 //! `rust_xlsxwriter` library.

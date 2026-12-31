@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! An example of adding both the Excel 2007 and the Excel 2010+ format Custom
 //! UI XML files to a workbook.

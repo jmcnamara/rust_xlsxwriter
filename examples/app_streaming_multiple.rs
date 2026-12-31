@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! An example of writing two large worksheets in "streaming" mode, and a
 //! standard "in memory" worksheet.

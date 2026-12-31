@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! A demo of the various Excel chart data tools that are available via the
 //! `rust_xlsxwriter` library.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! The following example demonstrates renaming fields during serialization by
 //! specifying custom headers and renaming them there.

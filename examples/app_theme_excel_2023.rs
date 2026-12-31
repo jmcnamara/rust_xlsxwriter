@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! Example of changing the default theme for a workbook using the
 //! `rust_xlsxwriter` library. The example uses the Excel 2023 Office/Aptos

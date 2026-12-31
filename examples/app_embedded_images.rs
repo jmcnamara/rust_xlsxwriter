@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! An example of embedding images into a worksheet cells using `rust_xlsxwriter`.
 //! This image scales to size of the cell and moves with it.

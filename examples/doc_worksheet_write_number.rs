@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! The following example demonstrates writing unformatted numbers to an Excel
 //! worksheet. Any numeric type that will convert [`Into`] f64 can be

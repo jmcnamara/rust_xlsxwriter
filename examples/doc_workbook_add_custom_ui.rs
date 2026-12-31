@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //
-// Copyright 2022-2026, John McNamara, jmcnamara@cpan.org
+// Copyright 2022-2027, John McNamara, jmcnamara@cpan.org
 
 //! An example of adding a custom ribbon tab to a workbook using a Custom UI XML
 //! file. The tab contains a button that runs a macro from a VBA project.
