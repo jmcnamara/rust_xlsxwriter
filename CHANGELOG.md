@@ -122,6 +122,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #263]: https://github.com/jmcnamara/rust_xlsxwriter/issues/263
 
+- Fixed issue  where the default font created with
+  [`Workbook::set_default_format()`] wasn't used in table total rows and
+  formulas, checkboxes, or serialized headers. See [Issue #264].
+
+  [Issue #264]: https://github.com/jmcnamara/rust_xlsxwriter/issues/264
+
 
 ## [0.107.0] - 2026-12-21
 

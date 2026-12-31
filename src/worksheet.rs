@@ -6617,8 +6617,8 @@ impl Worksheet {
         col: ColNum,
         boolean: bool,
     ) -> Result<&mut Worksheet, XlsxError> {
-        // Create a checkbox format.
-        let format = Format::new().set_checkbox();
+        // Create a checkbox format based on the default format.
+        let format = self.default_format.clone().set_checkbox();
 
         // Store the cell data.
         self.store_boolean(row, col, boolean, Some(&format))
@@ -9509,7 +9509,7 @@ impl Worksheet {
             // update_cell_format() approach below.
             let col_format = match &column.format {
                 Some(format) => format.clone(),
-                None => Format::default(),
+                None => self.default_format.clone(),
             };
 
             // Write the total row strings or formulas.
@@ -11899,7 +11899,9 @@ impl Worksheet {
     where
         T: Serialize,
     {
-        self.serialize_headers_with_format(row, col, data_structure, &Format::default())
+        let format = self.default_format.clone();
+
+        self.serialize_headers_with_format(row, col, data_structure, &format)
     }
 
     /// Write the location and headers for data serialization, with formatting.
@@ -12259,7 +12261,9 @@ impl Worksheet {
     where
         T: Deserialize<'de>,
     {
-        self.deserialize_headers_with_format::<T>(row, col, &Format::default())
+        let format = self.default_format.clone();
+
+        self.deserialize_headers_with_format::<T>(row, col, &format)
     }
 
     /// Write the location and headers for data serialization, with formatting.

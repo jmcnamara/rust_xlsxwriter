@@ -624,6 +624,7 @@ mod default_format16;
 mod default_format17;
 mod default_format18;
 mod default_format19;
+mod default_format20;
 mod default_row01;
 mod default_row02;
 mod default_row03;
@@ -1265,6 +1266,8 @@ mod serde23;
 mod serde24;
 #[cfg(feature = "serde")]
 mod serde25;
+#[cfg(feature = "serde")]
+mod serde26;
 mod set_row01;
 mod set_row02;
 mod set_row03;
