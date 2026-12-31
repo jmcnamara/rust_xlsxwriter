@@ -1338,7 +1338,7 @@ mod worksheet_tests {
         // Excel escapes each run separately.
         let segments = [(&bold, "a_x0041_b"), (&default, "a_x00"), (&bold, "41_b")];
 
-        let (got, _) = Worksheet::get_rich_string(&segments).unwrap();
+        let (got, _) = Worksheet::get_rich_string(&segments, &Format::default()).unwrap();
         let got = xml_to_vec(&got);
 
         let expected = xml_to_vec(

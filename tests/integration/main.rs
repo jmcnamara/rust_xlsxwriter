@@ -1201,6 +1201,7 @@ mod rich_string09;
 mod rich_string10;
 mod rich_string11;
 mod rich_string12;
+mod rich_string13;
 mod row_col_format01;
 mod row_col_format02;
 mod row_col_format03;

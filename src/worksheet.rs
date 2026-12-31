@@ -3218,7 +3218,7 @@ impl Worksheet {
         col: ColNum,
         rich_string: &[(&Format, &str)],
     ) -> Result<&mut Worksheet, XlsxError> {
-        let (string, raw_string) = Self::get_rich_string(rich_string)?;
+        let (string, raw_string) = Self::get_rich_string(rich_string, &self.default_format)?;
 
         self.store_rich_string(row, col, &string, &raw_string, None)
     }
@@ -3319,7 +3319,7 @@ impl Worksheet {
         rich_string: &[(&Format, &str)],
         format: &Format,
     ) -> Result<&mut Worksheet, XlsxError> {
-        let (string, raw_string) = Self::get_rich_string(rich_string)?;
+        let (string, raw_string) = Self::get_rich_string(rich_string, &self.default_format)?;
 
         self.store_rich_string(row, col, &string, &raw_string, Some(format))
     }
@@ -16882,7 +16882,10 @@ impl Worksheet {
     // that it has inline font markup within the string. To generate the
     // required font xml we use an instance of the Style struct.
     #[allow(clippy::similar_names)]
-    fn get_rich_string(segments: &[(&Format, &str)]) -> Result<(String, String), XlsxError> {
+    fn get_rich_string(
+        segments: &[(&Format, &str)],
+        default_format: &Format,
+    ) -> Result<(String, String), XlsxError> {
         // Check that there is at least one segment tuple.
         if segments.is_empty() {
             let error = "Rich string must contain at least 1 (&Format, &str) tuple.";
@@ -16927,7 +16930,7 @@ impl Worksheet {
             let escaped_string = xmlwriter::escape_xml_escapes(string);
 
             // First segment doesn't require a font run for the default format.
-            if format.is_default() && first_segment {
+            if *format == default_format && first_segment {
                 xml_start_tag_only(&mut styler.writer, "r");
                 xml_data_element(&mut styler.writer, "t", &escaped_string, &attributes);
                 xml_end_tag(&mut styler.writer, "r");

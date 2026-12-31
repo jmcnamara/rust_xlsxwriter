@@ -2520,14 +2520,6 @@ impl Format {
         self.checkbox
     }
 
-    // Check if the format is in the default/unmodified condition.
-    pub(crate) fn is_default(&self) -> bool {
-        static DEFAULT_STATE: OnceLock<Format> = OnceLock::new();
-        let default_state = DEFAULT_STATE.get_or_init(Format::default);
-
-        self == default_state
-    }
-
     // Merge the properties of two formats into a new format.
     fn merge_with(&mut self, other: &Format) {
         self.hidden |= other.hidden;

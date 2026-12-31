@@ -128,6 +128,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #264]: https://github.com/jmcnamara/rust_xlsxwriter/issues/264
 
+- Fixed issue when using [`Worksheet::write_rich_string()`] with a user
+  specified default format. See [Issue #265].
+
+  [Issue #265]: https://github.com/jmcnamara/rust_xlsxwriter/issues/265
+
 
 ## [0.107.0] - 2026-12-21
 
