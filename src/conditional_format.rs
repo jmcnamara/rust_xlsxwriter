@@ -3549,15 +3549,13 @@ impl ConditionalFormat2ColorScale {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The highest and lowest options cannot be set by the user.
@@ -3598,15 +3596,13 @@ impl ConditionalFormat2ColorScale {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The highest and lowest options cannot be set by the user.
@@ -4010,15 +4006,13 @@ impl ConditionalFormat3ColorScale {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The highest and lowest options cannot be set by the user.
@@ -4059,15 +4053,13 @@ impl ConditionalFormat3ColorScale {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The highest and lowest options cannot be set by the user.
@@ -4108,15 +4100,13 @@ impl ConditionalFormat3ColorScale {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The highest and lowest options cannot be set by the user.
@@ -4542,15 +4532,13 @@ impl ConditionalFormatDataBar {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
         // The highest option cannot be set for the minimum.
         if rule_type != ConditionalFormatType::Highest {
@@ -4589,15 +4577,13 @@ impl ConditionalFormatDataBar {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
 
         // The lowest option cannot be set for the maximum.
@@ -6376,15 +6362,13 @@ impl ConditionalFormatCustomIcon {
         }
 
         // Check that percent and percentile are in range 0..100.
-        if rule_type == ConditionalFormatType::Percent
-            || rule_type == ConditionalFormatType::Percentile
+        if (rule_type == ConditionalFormatType::Percent
+            || rule_type == ConditionalFormatType::Percentile)
+            && let Ok(num) = value.value.parse::<f64>()
+            && !(0.0..=100.0).contains(&num)
         {
-            if let Ok(num) = value.value.parse::<f64>() {
-                if !(0.0..=100.0).contains(&num) {
-                    warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
-                    return self;
-                }
-            }
+            warn_or_log!("Percent/percentile '{num}' must be in Excel range: 0..100.");
+            return self;
         }
         // The highest option cannot be set for the minimum.
         if rule_type != ConditionalFormatType::Highest {

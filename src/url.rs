@@ -542,10 +542,11 @@ impl Url {
         }
 
         // Check for Windows path links like C:\temp\file.xlsx.
-        if let Some(position) = url.find(':') {
-            if position == 1 && url.starts_with(|c: char| c.is_ascii()) {
-                return false;
-            }
+        if let Some(position) = url.find(':')
+            && position == 1
+            && url.starts_with(|c: char| c.is_ascii())
+        {
+            return false;
         }
 
         true

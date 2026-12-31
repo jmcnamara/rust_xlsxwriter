@@ -2922,8 +2922,6 @@ shows a better approach for newer versions of Excel.
 ```rust
 // Sample code from examples/app_images_fit_to_cell.rs
 
-//! for newer versions of Excel.
-
 use rust_xlsxwriter::{Format, FormatAlign, Image, Workbook, XlsxError};
 
 fn main() -> Result<(), XlsxError> {

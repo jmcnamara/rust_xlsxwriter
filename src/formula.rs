@@ -1137,15 +1137,16 @@ impl Formula {
                 !Self::is_word_byte(previous) && previous != b'.' && previous != b'$'
             };
 
-            if !in_string_literal && is_range_start {
-                if let Some((trim_range, length)) = Self::match_trim_range(&formula[position..]) {
-                    escaped_formula.push_str(&formula[copy_position..position]);
-                    escaped_formula.push_str(&trim_range);
-                    position += length;
-                    copy_position = position;
-                    has_trim_range = true;
-                    continue;
-                }
+            if !in_string_literal
+                && is_range_start
+                && let Some((trim_range, length)) = Self::match_trim_range(&formula[position..])
+            {
+                escaped_formula.push_str(&formula[copy_position..position]);
+                escaped_formula.push_str(&trim_range);
+                position += length;
+                copy_position = position;
+                has_trim_range = true;
+                continue;
             }
 
             position += 1;
@@ -1195,10 +1196,10 @@ impl Formula {
         let last_end = Self::match_range_ref(bytes, last_start)?;
 
         // The range can't be followed by a token, a decimal or a function.
-        if let Some(&next) = bytes.get(last_end) {
-            if Self::is_word_byte(next) || next == b'.' || next == b'(' {
-                return None;
-            }
+        if let Some(&next) = bytes.get(last_end)
+            && (Self::is_word_byte(next) || next == b'.' || next == b'(')
+        {
+            return None;
         }
 
         let trim_range = format!(

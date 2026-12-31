@@ -5,6 +5,18 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.109.0] - Unreleased
+
+### Changed
+
+- Changed the crate to Rust edition 2024. This doesn't affect users of the
+  crate, who can use any edition. It makes the doctests run about 5 times
+  faster.
+
+- Changed the minimum supported Rust version (MSRV) to 1.89.0 to match the
+  `zip` dependency, which requires 1.89.0 from v9.8.0.
+
+
 ## [0.108.0] - Unreleased
 
 ### Added

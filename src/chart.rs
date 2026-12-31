@@ -2687,13 +2687,13 @@ impl Chart {
             }
 
             // Validate Polynomial trendline range.
-            if let ChartTrendlineType::Polynomial(order) = series.trendline.trend_type {
-                if !(2..=6).contains(&order) {
-                    return Err(XlsxError::ChartError(
-                        "Chart series Polynomial trendline order must be in the Excel range 2-6"
-                            .to_string(),
-                    ));
-                }
+            if let ChartTrendlineType::Polynomial(order) = series.trendline.trend_type
+                && !(2..=6).contains(&order)
+            {
+                return Err(XlsxError::ChartError(
+                    "Chart series Polynomial trendline order must be in the Excel range 2-6"
+                        .to_string(),
+                ));
             }
 
             // Validate Moving Average trendline range.
@@ -3790,11 +3790,11 @@ impl Chart {
             // Write the c:spPr element.
             self.write_sp_pr(&series.format);
 
-            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref()) {
-                if !marker.automatic {
-                    // Write the c:marker element.
-                    self.write_marker(marker);
-                }
+            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref())
+                && !marker.automatic
+            {
+                // Write the c:marker element.
+                self.write_marker(marker);
             }
 
             // Write the c:invertIfNegative element.
@@ -3852,12 +3852,11 @@ impl Chart {
             }
 
             // Write the c:smooth element.
-            if self.chart_group_type == ChartType::Line {
-                if let Some(smooth) = series.smooth {
-                    if smooth {
-                        self.write_smooth();
-                    }
-                }
+            if self.chart_group_type == ChartType::Line
+                && let Some(smooth) = series.smooth
+                && smooth
+            {
+                self.write_smooth();
             }
 
             self.series_index += 1;
@@ -3897,11 +3896,11 @@ impl Chart {
             // Write the c:spPr formatting element.
             self.write_sp_pr(&series.format);
 
-            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref()) {
-                if !marker.automatic {
-                    // Write the c:marker element.
-                    self.write_marker(marker);
-                }
+            if let Some(marker) = series.marker.as_ref().or(default_marker.as_ref())
+                && !marker.automatic
+            {
+                // Write the c:marker element.
+                self.write_marker(marker);
             }
 
             // Write the point formatting for the series.
@@ -5097,13 +5096,11 @@ impl Chart {
 
                 // Add empty "c:spPr", as required, for Excel compatibility.
                 let mut write_empty_sp_pr = false;
-                if !has_formatting {
-                    if let Some(font) = &data_label.font {
-                        if has_formula {
-                            write_empty_sp_pr = true;
-                        } else if !has_text && font.color.is_auto_or_default() {
-                            xml_empty_tag_only(&mut self.writer, "c:spPr");
-                        }
+                if !has_formatting && let Some(font) = &data_label.font {
+                    if has_formula {
+                        write_empty_sp_pr = true;
+                    } else if !has_text && font.color.is_auto_or_default() {
+                        xml_empty_tag_only(&mut self.writer, "c:spPr");
                     }
                 }
 
@@ -5121,17 +5118,17 @@ impl Chart {
                     write_layout = false;
                 }
 
-                if !data_label.title.name.is_empty() || data_label.title.range.has_data() {
-                    if let Some(font) = &data_label.font {
-                        data_label.title.set_font(font);
-                        data_label.title.font.has_baseline = false;
+                if (!data_label.title.name.is_empty() || data_label.title.range.has_data())
+                    && let Some(font) = &data_label.font
+                {
+                    data_label.title.set_font(font);
+                    data_label.title.font.has_baseline = false;
 
-                        if !data_label.title.name.is_empty() {
-                            data_label.font = None;
-                        }
-
-                        write_layout = true;
+                    if !data_label.title.name.is_empty() {
+                        data_label.font = None;
                     }
+
+                    write_layout = true;
                 }
 
                 if write_layout {

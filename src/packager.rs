@@ -1062,17 +1062,16 @@ impl<W: Write + Send> Packager<W> {
         }
 
         for worksheet in &mut workbook.worksheets {
-            if let Some(image) = &worksheet.background_image {
-                if !unique_background_images.contains(&image.hash) {
-                    let filename =
-                        format!("xl/media/image{index}.{}", image.image_type.extension());
-                    self.zip
-                        .start_file(filename, self.zip_options_for_binary_files)?;
+            if let Some(image) = &worksheet.background_image
+                && !unique_background_images.contains(&image.hash)
+            {
+                let filename = format!("xl/media/image{index}.{}", image.image_type.extension());
+                self.zip
+                    .start_file(filename, self.zip_options_for_binary_files)?;
 
-                    self.zip.write_all(&image.data)?;
-                    unique_background_images.insert(image.hash.clone());
-                    index += 1;
-                }
+                self.zip.write_all(&image.data)?;
+                unique_background_images.insert(image.hash.clone());
+                index += 1;
             }
 
             for image in worksheet.images.values() {

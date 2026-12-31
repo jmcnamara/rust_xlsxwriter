@@ -564,9 +564,8 @@ impl Workbook {
         self.check_streaming_active(&mut worksheet);
 
         self.worksheets.push(worksheet);
-        let worksheet = self.worksheets.last_mut().unwrap();
 
-        worksheet
+        self.worksheets.last_mut().unwrap()
     }
 
     /// Add a new worksheet that supports "constant memory" mode.
@@ -974,9 +973,8 @@ impl Workbook {
         self.check_streaming_active(&mut worksheet);
 
         self.worksheets.push(worksheet);
-        let worksheet = self.worksheets.last_mut().unwrap();
 
-        worksheet
+        self.worksheets.last_mut().unwrap()
     }
 
     /// Get a worksheet reference by index.
@@ -3703,11 +3701,11 @@ impl Workbook {
 
                 // Set the number format index of any value field formats.
                 for value_field in &mut pivot_table.value_fields {
-                    if let Some(format) = &value_field.format {
-                        if let Some(xf_index) = xf_indices.get(format) {
-                            value_field.num_format_index =
-                                self.xf_formats[*xf_index as usize].num_format_index;
-                        }
+                    if let Some(format) = &value_field.format
+                        && let Some(xf_index) = xf_indices.get(format)
+                    {
+                        value_field.num_format_index =
+                            self.xf_formats[*xf_index as usize].num_format_index;
                     }
                 }
             }

@@ -9049,13 +9049,13 @@ impl Worksheet {
         // autofilter doesn't change the worksheet.
         for col in first_col..=last_col {
             let filter_data = self.cells_with_autofilter.get(&(first_row, col));
-            if let Some((filter_type, filter_range)) = filter_data {
-                if *filter_type == FilterType::Table {
-                    return Err(XlsxError::AutofilterRangeOverlaps(
-                        autofilter_area.to_error_string(),
-                        filter_range.to_error_string(),
-                    ));
-                }
+            if let Some((filter_type, filter_range)) = filter_data
+                && *filter_type == FilterType::Table
+            {
+                return Err(XlsxError::AutofilterRangeOverlaps(
+                    autofilter_area.to_error_string(),
+                    filter_range.to_error_string(),
+                ));
             }
         }
 
@@ -9470,13 +9470,13 @@ impl Worksheet {
         if table.show_autofilter {
             for col in first_col..=last_col {
                 let filter_data = self.cells_with_autofilter.get(&(first_row, col));
-                if let Some((filter_type, filter_range)) = filter_data {
-                    if *filter_type == FilterType::Worksheet {
-                        return Err(XlsxError::AutofilterRangeOverlaps(
-                            cell_range.to_error_string(),
-                            filter_range.to_error_string(),
-                        ));
-                    }
+                if let Some((filter_type, filter_range)) = filter_data
+                    && *filter_type == FilterType::Worksheet
+                {
+                    return Err(XlsxError::AutofilterRangeOverlaps(
+                        cell_range.to_error_string(),
+                        filter_range.to_error_string(),
+                    ));
                 }
             }
         }
@@ -11030,24 +11030,24 @@ impl Worksheet {
             row
         };
 
-        if let Some(columns) = self.data_table.get_mut(&lookup_row) {
-            if let Some(cell) = columns.get_mut(&col) {
-                match cell {
-                    CellType::Formula {
-                        result: cell_result,
-                        result_type: cell_result_type,
-                        ..
-                    }
-                    | CellType::ArrayFormula {
-                        result: cell_result,
-                        result_type: cell_result_type,
-                        ..
-                    } => {
-                        (*cell_result, *cell_result_type) = result.into_value_and_type();
-                    }
-                    _ => {
-                        warn_or_log!("Cell ({row}, {col}) doesn't contain a formula.");
-                    }
+        if let Some(columns) = self.data_table.get_mut(&lookup_row)
+            && let Some(cell) = columns.get_mut(&col)
+        {
+            match cell {
+                CellType::Formula {
+                    result: cell_result,
+                    result_type: cell_result_type,
+                    ..
+                }
+                | CellType::ArrayFormula {
+                    result: cell_result,
+                    result_type: cell_result_type,
+                    ..
+                } => {
+                    (*cell_result, *cell_result_type) = result.into_value_and_type();
+                }
+                _ => {
+                    warn_or_log!("Cell ({row}, {col}) doesn't contain a formula.");
                 }
             }
         }
@@ -13039,10 +13039,9 @@ impl Worksheet {
             .serializer_state
             .structs
             .get_mut(&header_options.struct_name)
+            && let Some(table_data) = header_config.get_table()
         {
-            if let Some(table_data) = header_config.get_table() {
-                self.write_serialized_table(&table_data)?;
-            }
+            self.write_serialized_table(&table_data)?;
         }
 
         // Clone the new user defined table format, if present.
@@ -17648,18 +17647,18 @@ impl Worksheet {
         let mut xf_index = xf_index;
 
         // If it is zero the cell is unformatted and we check for a row format.
-        if xf_index == 0 {
-            if let Some(row_options) = row_options {
-                xf_index = row_options.xf_index;
-            }
+        if xf_index == 0
+            && let Some(row_options) = row_options
+        {
+            xf_index = row_options.xf_index;
         }
 
         // If it is still zero the row was unformatted so we check for a column
         // format.
-        if xf_index == 0 {
-            if let Some(col_options) = self.changed_cols.get(&col_num) {
-                xf_index = col_options.xf_index;
-            }
+        if xf_index == 0
+            && let Some(col_options) = self.changed_cols.get(&col_num)
+        {
+            xf_index = col_options.xf_index;
         }
 
         // Finally convert the local format index into a global/workbook index.
@@ -18024,10 +18023,11 @@ impl Worksheet {
         }
 
         // Set the chartsheet chart protection.
-        if self.is_chartsheet && self.protection_on {
-            if let Some(chart) = self.charts.get_mut(&(0, 0, 0, 0)) {
-                chart.protection_on = true;
-            }
+        if self.is_chartsheet
+            && self.protection_on
+            && let Some(chart) = self.charts.get_mut(&(0, 0, 0, 0))
+        {
+            chart.protection_on = true;
         }
 
         // Store the linkage to the worksheets rels file, if it hasn't already
@@ -18847,15 +18847,15 @@ impl Worksheet {
         // Check for a non-zero (i.e., formatted) xf_index, in the cell, row,
         // and column. This is the Excel precedence order.
         let mut xf_index = xf_index;
-        if xf_index == 0 {
-            if let Some(row_options) = self.changed_rows.get(&row) {
-                xf_index = row_options.xf_index;
-            }
+        if xf_index == 0
+            && let Some(row_options) = self.changed_rows.get(&row)
+        {
+            xf_index = row_options.xf_index;
         }
-        if xf_index == 0 {
-            if let Some(col_options) = self.changed_cols.get(&col) {
-                xf_index = col_options.xf_index;
-            }
+        if xf_index == 0
+            && let Some(col_options) = self.changed_cols.get(&col)
+        {
+            xf_index = col_options.xf_index;
         }
 
         // If the xf_index is zero the cell isn't formatted.
@@ -18887,24 +18887,22 @@ impl Worksheet {
 
             for (cell_format, index) in xf_formats.iter() {
                 let number_format = &cell_format.num_format;
-                if !number_format.is_empty() {
-                    if let Entry::Vacant(e) = number_formatters.entry(*index) {
-                        if let Ok(formatter) = NumberFormat::parse(number_format) {
-                            e.insert(formatter);
-                        }
-                    }
+                if !number_format.is_empty()
+                    && let Entry::Vacant(e) = number_formatters.entry(*index)
+                    && let Ok(formatter) = NumberFormat::parse(number_format)
+                {
+                    e.insert(formatter);
                 }
             }
         } else {
             // Otherwise read the local worksheet xf formats.
             for (index, cell_format) in self.xf_formats.iter().enumerate() {
                 let number_format = &cell_format.num_format;
-                if !number_format.is_empty() {
-                    if let Entry::Vacant(e) = number_formatters.entry(index as u32) {
-                        if let Ok(formatter) = NumberFormat::parse(number_format) {
-                            e.insert(formatter);
-                        }
-                    }
+                if !number_format.is_empty()
+                    && let Entry::Vacant(e) = number_formatters.entry(index as u32)
+                    && let Ok(formatter) = NumberFormat::parse(number_format)
+                {
+                    e.insert(formatter);
                 }
             }
         }
@@ -20068,13 +20066,13 @@ impl Worksheet {
 
         // If the cell was overwritten by the user and isn't a string then we
         // have to add the url as the string to display.
-        if let Some(columns) = self.data_table.get(&row) {
-            if let Some(cell) = columns.get(&col) {
-                match cell {
-                    CellType::String { .. } => {}
-                    _ => {
-                        hyperlink.is_object_link = true;
-                    }
+        if let Some(columns) = self.data_table.get(&row)
+            && let Some(cell) = columns.get(&col)
+        {
+            match cell {
+                CellType::String { .. } => {}
+                _ => {
+                    hyperlink.is_object_link = true;
                 }
             }
         }

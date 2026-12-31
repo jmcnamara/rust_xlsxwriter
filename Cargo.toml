@@ -9,8 +9,8 @@ exclude = ["tests/**/*"]
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 version = "0.108.0"
-edition = "2021"
-rust-version = "1.88.0" # For zip.rs compatibility.
+edition = "2024"
+rust-version = "1.89.0" # For zip.rs compatibility.
 
 [dependencies]
 # Default/non-optional dependencies.
