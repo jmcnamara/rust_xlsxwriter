@@ -1078,6 +1078,9 @@ documentation and generally show how an individual function works.
 * `doc_format_set_underline.rs` - Demonstrates setting underline properties
   for a format.
 
+* `doc_formula_set_result_typed.rs` - Demonstrates manually setting the
+  result of a formula, with its type.
+
 * `doc_image_dimensions.rs` - This example shows how to get some of the
   properties of an Image that will be used in an Excel worksheet.
 
@@ -1423,6 +1426,10 @@ documentation and generally show how an individual function works.
 
 * `doc_workbook_save.rs` - Demonstrates creating a simple workbook, with
   one unused worksheet.
+
+* `doc_workbook_set_calculation_iterations.rs` - Demonstrates enabling
+  iterative calculation in a workbook, so that Excel can calculate formulas
+  with a circular reference.
 
 * `doc_workbook_set_calculation_mode.rs` - Demonstrates setting the
   calculation mode of a workbook to manual, so that Excel displays the
@@ -1793,6 +1800,9 @@ documentation and generally show how an individual function works.
   setting the default result for all non-calculated formulas in a
   worksheet.
 
+* `doc_worksheet_set_formula_result_typed.rs` - Demonstrates manually
+  setting the result of a formula, with its type.
+
 * `doc_worksheet_set_formula_result.rs` - Demonstrates manually setting the
   result of a formula. Note, this is only required for non-Excel
   applications that don't calculate formula results.
@@ -1957,6 +1967,12 @@ documentation and generally show how an individual function works.
 * `doc_worksheet_write_dynamic_array_formula.rs` - Demonstrates a static
   function which generally returns one value turned into a dynamic array
   function which returns a range of values.
+
+* `doc_worksheet_write_error_with_format.rs` - Demonstrates writing
+  formatted error values to a worksheet.
+
+* `doc_worksheet_write_error.rs` - Demonstrates writing error values to a
+  worksheet.
 
 * `doc_worksheet_write_formula_with_format.rs` - Demonstrates writing
   formulas with formatting to a worksheet.

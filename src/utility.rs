@@ -1463,7 +1463,7 @@ pub(crate) fn formula_to_string(formula: &str) -> String {
 }
 
 // Format a number for the XML output like Excel which uses "%.16G" but which
-// Rust doesn't have as a format option. We simulute it below.
+// Rust doesn't have as a format option. We simulate it below.
 pub(crate) fn format_number(number: f64) -> String {
     if is_exponent_number(number) {
         format_exponent_number(number)
