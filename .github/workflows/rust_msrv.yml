@@ -1,0 +1,31 @@
+name: Rust - test MSRV
+
+on:
+  push:
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    # Keep in sync with the rust-version in Cargo.toml.
+    - uses: dtolnay/rust-toolchain@1.89
+
+    - name: Check the cargo version
+      run: cargo --version
+
+    - name: Check the lib with the default feature set
+      run: cargo check --lib
+
+    # Polars doesn't support the MSRV so it isn't included.
+    - name: Check the lib with all features except polars
+      run: >
+        cargo check --lib --features
+        chrono,jiff,constant_memory,streaming,enhanced_autofit,serde,wasm,log,rust_decimal,zmij,ryu,zlib
