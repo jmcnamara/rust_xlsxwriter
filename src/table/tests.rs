@@ -662,7 +662,10 @@ mod table_tests {
 
     #[test]
     fn test_assemble_with_escapes() {
-        let mut table = Table::new().set_name("t_x0041_b");
+        let mut table = Table::new()
+            .set_name("t_x0041_b")
+            .set_alt_text_title("a_x0041_b")
+            .set_alt_text("a_x0041_b");
         let worksheet = Worksheet::new();
 
         table.cell_range.first_row = 2;
@@ -709,6 +712,11 @@ mod table_tests {
                     </tableColumn>
                 </tableColumns>
                 <tableStyleInfo name="TableStyleMedium9" showFirstColumn="0" showLastColumn="0" showRowStripes="1" showColumnStripes="0"/>
+                <extLst>
+                    <ext uri="{504A1905-F514-4f6f-8877-14C23A59335A}" xmlns:x14="http://schemas.microsoft.com/office/spreadsheetml/2009/9/main">
+                    <x14:table altText="a_x005f_x0041_b" altTextSummary="a_x005f_x0041_b"/>
+                    </ext>
+                </extLst>
                 </table>
             "#,
         );

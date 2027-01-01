@@ -1469,11 +1469,17 @@ impl Table {
         let mut attributes = vec![];
 
         if !self.alt_text_title.is_empty() {
-            attributes.push(("altText", self.alt_text_title.clone()));
+            attributes.push((
+                "altText",
+                escape_attribute_escapes(&self.alt_text_title).into_owned(),
+            ));
         }
 
         if !self.alt_text.is_empty() {
-            attributes.push(("altTextSummary", self.alt_text.clone()));
+            attributes.push((
+                "altTextSummary",
+                escape_attribute_escapes(&self.alt_text).into_owned(),
+            ));
         }
 
         xml_empty_tag(&mut self.writer, "x14:table", &attributes);

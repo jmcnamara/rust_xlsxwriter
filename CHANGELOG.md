@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed issue with [`TableColumn::set_total_label()`] when the column also had a
   custom [`TableColumn::set_total_function()`]. See [Issue #266].
 
+- Fixed issue in [`Table::set_alt_text()`] and [`Table::set_alt_text_title()`]
+  where literal `_xHHHH_` strings were interpreted as excaped. See [Issue #266].
+
   [Issue #266]: https://github.com/jmcnamara/rust_xlsxwriter/issues/266
 
 
