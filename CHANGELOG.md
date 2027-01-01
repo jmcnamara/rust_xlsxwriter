@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #266]: https://github.com/jmcnamara/rust_xlsxwriter/issues/266
 
+- Fixed issue in charts where a multi-level category range contained a row
+  without data. See [Issue #267].
+
+  [Issue #267]: https://github.com/jmcnamara/rust_xlsxwriter/issues/267
+
 
 ## [0.109.0] - 2027-01-01
 

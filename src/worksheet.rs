@@ -18561,7 +18561,7 @@ impl Worksheet {
                         }
                     }
                 }
-                None => data.push(String::new()),
+                None => data.extend((first_col..=last_col).map(|_| String::new())),
             }
         }
 

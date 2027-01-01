@@ -1805,4 +1805,23 @@ mod worksheet_tests {
         let messages = LOGGER.messages.lock().unwrap();
         assert!(messages.iter().any(|message| message == expected));
     }
+
+    #[test]
+    fn test_get_cache_data_with_empty_row() {
+        let mut worksheet = Worksheet::new();
+
+        worksheet.write(0, 0, "2025").unwrap();
+        worksheet.write(0, 1, "Q1").unwrap();
+        // No data for row 1.
+        worksheet.write(2, 0, "2026").unwrap();
+        worksheet.write(2, 1, "Q1").unwrap();
+
+        let cache = worksheet.get_cache_data(0, 0, 2, 1);
+
+        // Check for an empty string for each cell in the row without data.
+        let expected = vec!["2025", "Q1", "", "", "2026", "Q1"];
+        assert_eq!(expected, cache.data);
+        assert_eq!(3, cache.major_dim);
+        assert_eq!(2, cache.minor_dim);
+    }
 }
