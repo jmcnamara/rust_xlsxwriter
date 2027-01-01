@@ -5,7 +5,7 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.109.0] - Unreleased
+## [0.109.0] - 2027-01-01
 
 ### Changed
 
@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `zip` dependency, which requires 1.89.0 from v9.8.0.
 
 
-## [0.108.0] - Unreleased
+## [0.108.0] - 2026-12-31
 
 ### Added
 
