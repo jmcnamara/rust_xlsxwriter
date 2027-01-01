@@ -5,6 +5,16 @@ This is the changelog/release notes for the `rust_xlsxwriter` crate.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.110.0] - Unreleased
+
+### Fixed
+
+- Fixed issue with [`TableColumn::set_total_label()`] when the column also had a
+  custom [`TableColumn::set_total_function()`]. See [Issue #266].
+
+  [Issue #266]: https://github.com/jmcnamara/rust_xlsxwriter/issues/266
+
+
 ## [0.109.0] - 2027-01-01
 
 ### Changed

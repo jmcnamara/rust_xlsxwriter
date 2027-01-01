@@ -9,7 +9,7 @@ use crate::common;
 use rust_xlsxwriter::{Formula, Table, TableColumn, TableFunction, Workbook, XlsxError};
 
 // Create a rust_xlsxwriter file to compare against an Excel file.
-fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
+fn create_new_xlsx_file_1(filename: &str) -> Result<(), XlsxError> {
     let mut workbook = Workbook::new();
 
     let worksheet = workbook.add_worksheet();
@@ -35,11 +35,54 @@ fn create_new_xlsx_file(filename: &str) -> Result<(), XlsxError> {
     Ok(())
 }
 
+// Test a total label with a custom total function. The label takes precedence.
+fn create_new_xlsx_file_2(filename: &str) -> Result<(), XlsxError> {
+    let mut workbook = Workbook::new();
+
+    let worksheet = workbook.add_worksheet();
+
+    worksheet.set_column_width(2, 10.288)?;
+    worksheet.set_column_width(3, 10.288)?;
+    worksheet.set_column_width(4, 10.288)?;
+    worksheet.set_column_width(5, 10.288)?;
+
+    let columns = vec![
+        TableColumn::new()
+            .set_total_label("Total")
+            .set_total_function(TableFunction::Custom("SUM([Column1])".into())),
+        TableColumn::new().set_total_function(TableFunction::Custom(Formula::new("D5+D9"))),
+        TableColumn::new().set_total_function(TableFunction::Custom("SUM([Column3])".into())),
+        TableColumn::new().set_total_function(TableFunction::Count),
+    ];
+
+    let table = Table::new().set_columns(&columns).set_total_row(true);
+
+    worksheet.add_table(2, 2, 13, 5, &table)?;
+
+    workbook.save(filename)?;
+
+    Ok(())
+}
+
 #[test]
-fn test_table32() {
+fn test_table32_1() {
     let test_runner = common::TestRunner::new()
         .set_name("table32")
-        .set_function(create_new_xlsx_file)
+        .set_function(create_new_xlsx_file_1)
+        .unique("1")
+        .ignore_calc_chain()
+        .initialize();
+
+    test_runner.assert_eq();
+    test_runner.cleanup();
+}
+
+#[test]
+fn test_table32_2() {
+    let test_runner = common::TestRunner::new()
+        .set_name("table32")
+        .set_function(create_new_xlsx_file_2)
+        .unique("2")
         .ignore_calc_chain()
         .initialize();
 

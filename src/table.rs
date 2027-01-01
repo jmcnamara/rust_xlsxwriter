@@ -1393,7 +1393,13 @@ impl Table {
             attributes.push(("dataDxfId", format.dxf_index.to_string()));
         }
 
-        if column.formula.is_some() || matches!(&column.total_function, TableFunction::Custom(_)) {
+        // A total label takes precedence over a custom total function.
+        let total_formula = match &column.total_function {
+            TableFunction::Custom(formula) if column.total_label.is_empty() => Some(formula),
+            _ => None,
+        };
+
+        if column.formula.is_some() || total_formula.is_some() {
             xml_start_tag(&mut self.writer, "tableColumn", &attributes);
 
             if let Some(formula) = &column.formula {
@@ -1401,7 +1407,7 @@ impl Table {
                 self.write_calculated_column_formula(&formula.formula_string);
             }
 
-            if let TableFunction::Custom(formula) = &column.total_function {
+            if let Some(formula) = total_formula {
                 // Write the totalsRowFormula element.
                 self.write_totals_row_formula(&formula.formula_string);
             }
