@@ -16186,12 +16186,14 @@ impl Worksheet {
     //
     // Excel trims leading and trailing space and then does a lowercase
     // comparison. Numbers, including dates and formula results, are only
-    // compared with number filter values, at Excel's 15 digit precision, and
-    // strings are only compared with string filter values. So a number filter
-    // value doesn't match a number stored as a string. The string criteria
-    // (like contains()) don't match numbers, unless they are stored as
-    // strings. The negative criteria (like "not equal to") match any cell that
-    // doesn't match the positive criteria, including numbers and empty cells.
+    // compared with number filter values, at Excel's 15 digit precision. A
+    // number stored as a string is only compared with a number filter value as
+    // a string, for "equal to". The string criteria (like contains()) don't
+    // match numbers, unless they are stored as strings. The negative criteria
+    // (like "not equal to") match any cell that doesn't match the positive
+    // criteria, including numbers and empty cells. The exception is that Excel
+    // matches any string for "not equal to" a number filter value, so a number
+    // stored as a string matches both "equal to" and "not equal to".
     fn row_matches_custom_filter(
         &self,
         row_num: RowNum,
@@ -16200,6 +16202,15 @@ impl Worksheet {
     ) -> bool {
         match filter.criteria {
             FilterCriteria::NotEqualTo => {
+                if Self::custom_filter_number(filter).is_some()
+                    && matches!(
+                        self.filter_cell_value(row_num, col_num),
+                        FilterCellValue::String(_)
+                    )
+                {
+                    return true;
+                }
+
                 !self.cell_matches_custom_filter(row_num, col_num, filter, FilterCriteria::EqualTo)
             }
             FilterCriteria::DoesNotContain => {
@@ -16229,16 +16240,7 @@ impl Worksheet {
     ) -> bool {
         let filter_string = filter.string.to_lowercase();
         let filter_string = filter_string.trim();
-
-        // Excel stores the filter value as a string so a string like "5" is
-        // treated the same as the number 5.
-        let filter_number = match filter.data_type {
-            FilterDataType::Number => Some(filter.number),
-            FilterDataType::String => filter_string
-                .parse::<f64>()
-                .ok()
-                .filter(|number| number.is_finite()),
-        };
+        let filter_number = Self::custom_filter_number(filter);
 
         match self.filter_cell_value(row_num, col_num) {
             FilterCellValue::String(string) => {
@@ -16246,9 +16248,7 @@ impl Worksheet {
                 let cell_string = cell_string.trim();
 
                 match criteria {
-                    FilterCriteria::EqualTo => {
-                        filter_number.is_none() && cell_string == filter_string
-                    }
+                    FilterCriteria::EqualTo => cell_string == filter_string,
                     FilterCriteria::BeginsWith => cell_string.starts_with(filter_string),
                     FilterCriteria::EndsWith => cell_string.ends_with(filter_string),
                     FilterCriteria::Contains => cell_string.contains(filter_string),
@@ -16288,6 +16288,20 @@ impl Worksheet {
 
             // We don't currently try to match any other data types.
             FilterCellValue::Boolean(_) | FilterCellValue::Other => false,
+        }
+    }
+
+    // Get the number value of a custom filter. Excel stores the filter value as
+    // a string so a string like "5" is treated the same as the number 5.
+    fn custom_filter_number(filter: &FilterData) -> Option<f64> {
+        match filter.data_type {
+            FilterDataType::Number => Some(filter.number),
+            FilterDataType::String => filter
+                .string
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|number| number.is_finite()),
         }
     }
 

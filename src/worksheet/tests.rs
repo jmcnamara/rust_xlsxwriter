@@ -1446,6 +1446,80 @@ mod worksheet_tests {
     }
 
     #[test]
+    fn test_autofilter_hidden_rows_number_stored_as_string() {
+        // Get the hidden state of the rows in the A2:A4 data range after applying
+        // a filter.
+        fn hidden_rows(filter: &FilterCondition) -> [bool; 3] {
+            let mut worksheet = Worksheet::new();
+
+            worksheet.write(0, 0, "Value").unwrap();
+            worksheet.write(1, 0, 0.005).unwrap();
+            worksheet.write(2, 0, 5).unwrap();
+            worksheet.write(3, 0, "5").unwrap();
+
+            worksheet.autofilter(0, 0, 3, 0).unwrap();
+            worksheet.filter_column(0, filter).unwrap();
+            worksheet.hide_autofilter_rows();
+
+            [
+                worksheet.changed_rows.get(&1).is_some_and(|row| row.hidden),
+                worksheet.changed_rows.get(&2).is_some_and(|row| row.hidden),
+                worksheet.changed_rows.get(&3).is_some_and(|row| row.hidden),
+            ]
+        }
+
+        // Check for a custom filter number matching a number stored as a string.
+        let filter = FilterCondition::new().add_custom_filter(FilterCriteria::EqualTo, 5);
+        assert_eq!([true, false, false], hidden_rows(&filter));
+
+        // Check for a negative custom filter number also matching a number
+        // stored as a string.
+        let filter = FilterCondition::new().add_custom_filter(FilterCriteria::NotEqualTo, 5);
+        assert_eq!([false, true, false], hidden_rows(&filter));
+
+        // Check for a list filter matching a small number.
+        let filter = FilterCondition::new().add_list_filter(0.005);
+        assert_eq!([false, true, true], hidden_rows(&filter));
+    }
+
+    #[test]
+    fn test_autofilter_with_small_number() {
+        let mut worksheet = Worksheet::new();
+        worksheet.autofilter(0, 0, 3, 1).unwrap();
+
+        let filter = FilterCondition::new().add_list_filter(0.005);
+        worksheet.filter_column(0, &filter).unwrap();
+
+        let filter = FilterCondition::new().add_custom_filter(FilterCriteria::EqualTo, 0.005);
+        worksheet.filter_column(1, &filter).unwrap();
+
+        worksheet.write_auto_filter();
+
+        let got = xmlwriter::cursor_to_str(&worksheet.writer);
+        let got = xml_to_vec(got);
+
+        // Check for the number in the form displayed by Excel.
+        let expected = xml_to_vec(
+            r#"
+            <autoFilter ref="A1:B4">
+              <filterColumn colId="0">
+                <filters>
+                  <filter val="0.005"/>
+                </filters>
+              </filterColumn>
+              <filterColumn colId="1">
+                <customFilters>
+                  <customFilter val="0.005"/>
+                </customFilters>
+              </filterColumn>
+            </autoFilter>
+            "#,
+        );
+
+        assert_eq!(expected, got);
+    }
+
+    #[test]
     fn test_autofilter_with_escapes() {
         let mut worksheet = Worksheet::new();
         worksheet.autofilter(0, 0, 3, 1).unwrap();

@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
   [Issue #267]: https://github.com/jmcnamara/rust_xlsxwriter/issues/267
 
+- Fixed issue in [`Worksheet::filter_column()`] with very small numbers and with
+  numbers stored as strings. See [Issue #268].
+
+  [Issue #268]: https://github.com/jmcnamara/rust_xlsxwriter/issues/268
+
 
 ## [0.109.0] - 2027-01-01
 
